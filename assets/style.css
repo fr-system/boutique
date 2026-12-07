@@ -390,10 +390,37 @@ tr .status-options .ellipse.right {
 }
 
 .chat-area .input-label{
-    height: 20px;
+    /*גובה לפי הטקסט - הודעה ארוכה יורדת שורות*/
+    min-height: 20px;
     margin-bottom: 10px;
-    padding: 17px 17px 17px 30px;
+    padding: 6px 12px;
     align-items: center;
+}
+.chat-area .input-label .text{
+    overflow-wrap: anywhere;
+}
+/*ריווח קבוע של 10px בין ההודעה האחרונה לשורת הכתיבה (השוליים של ההודעה האחרונה נבלעים בגלילה)*/
+.chat-list .input-label:last-child{
+    margin-bottom: 0;
+}
+.chat-area .new-chat{
+    margin-top: 10px;
+}
+.chat-area #newChat{
+    display: block;
+    width: 100%;
+    min-height: 20px;
+    max-height: 25vh;
+    overflow-y: hidden;/*פס גלילה רק כשמגיעים לגובה המקסימלי - ב-resizeChatInput*/
+    text-align: center;
+    box-sizing: border-box;
+    resize: none;
+    border: none;
+    outline: none;
+    background: transparent;
+    font: inherit;
+    line-height: 20px;
+    padding: 0;
 }
 
 .input-label .user-logo {

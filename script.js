@@ -38,6 +38,9 @@ jQuery(document).ready(function($){
     }
 
     if(subjectPage == "tasks" && getParameterByName("action") == "edit"){
+        //בפתיחת המשימה הצ'אט גלול להודעה האחרונה - גם אחרי שהתמונות (הלוגו) נטענו ושינו את הגובה
+        scrollChatToBottom();
+        jQuery(window).on("load", scrollChatToBottom);
            setInterval(function () {
             var postData = [
                 {name: "action", value: "get_chat_ajax"},
@@ -422,15 +425,13 @@ jQuery(document).ready(function($){
     })
 
 
-    jQuery( "#newChat" ).on("change",function(event){
-        if(jQuery( "#newChat" ).val() && jQuery( "#newChat" ).val().length > 2){
-
-            var postData = [
-                {name: "action", value: "new_chat_ajax"},
-                {name: "text", value: jQuery( "#newChat" ).val() },
-                {name: "task_id", value: getParameterByName("id")},
-            ];
-            call_ajax_function(postData,"onAddChat");
+    //צ'אט משימה: Enter שולח, Shift+Enter יורד שורה, התיבה גדלה לפי הטקסט
+    jQuery( "#newChat" ).on("input",function(){
+        resizeChatInput();
+    }).on("keydown",function(event){
+        if(event.key === "Enter" && !event.shiftKey && !event.originalEvent.isComposing){
+            event.preventDefault();
+            sendChatMessage();
         }
     })
 
@@ -653,9 +654,64 @@ function removeRowSuccess(form,result){
     show_slider_message(result.message);
 }
 
+var chatSending = false;
+
+function sendChatMessage(){
+    var text = jQuery.trim(jQuery("#newChat").val() || "");
+    if(chatSending || text.length < 1){
+        return;
+    }
+    chatSending = true;
+    var postData = [
+        {name: "action", value: "new_chat_ajax"},
+        {name: "text", value: text},
+        {name: "task_id", value: getParameterByName("id")},
+    ];
+    jQuery.ajax({
+        url: "/wp-admin/admin-ajax.php",
+        data: postData,
+        dataType: 'json',
+        method: 'POST'
+    }).done(function (result) {
+        if(result.message){
+            show_slider_message(result.message);
+        }
+        onAddChat(result);
+    }).fail(function (data) {
+        chatSending = false;
+        alert(ajax_fail_message(data, 'שליחת ההודעה'));//הטקסט נשאר בתיבה
+    });
+}
+
+//גובה תיבת ההודעה לפי הטקסט (עד הגובה המקסימלי ב-CSS, משם גלילה)
+function resizeChatInput(){
+    var box = document.getElementById("newChat");
+    if(!box){
+        return;
+    }
+    box.style.height = "auto";
+    var maxHeight = parseFloat(window.getComputedStyle(box).maxHeight) || Infinity;
+    box.style.height = Math.min(box.scrollHeight, maxHeight) + "px";
+    box.style.overflowY = box.scrollHeight > maxHeight ? "auto" : "hidden";
+}
+
+//גלילת הצ'אט להודעה האחרונה
+function scrollChatToBottom(){
+    var chatList = jQuery(".chat-list");
+    if (chatList.length) {
+        chatList.scrollTop(chatList[0].scrollHeight);
+    }
+}
+
+//טקסט ההודעה כ-HTML בטוח, עם ירידות השורה
+function chatTextHtml(text){
+    return jQuery("<div>").text(text == null ? "" : String(text)).html().replace(/\r?\n/g, "<br>");
+}
+
 function onAddChat(result){
     var chatList = jQuery(".chat-list");
-var add_message = result.add_message;
+    var add_message = result.add_message;
+    var added = false;
 
     jQuery.each(result.rows,function (){
         var row = this;
@@ -669,38 +725,31 @@ var add_message = result.add_message;
             }
         }
 
-        var d = new Date(row.date),
-            month = '' + (d.getMonth() + 1),
-            day = '' + d.getDate(),
-            year = d.getFullYear(),
-            hour = d.getHours(),
-            minutes = d.getMinutes();
-
-        if (month.length < 2)
-            month = '0' + month;
-        if (day.length < 2)
-            day = '0' + day;
-        if (hour.length < 2)
-            hour = '0' + hour;
-        if (minutes.length < 2)
-            minutes = '0' + minutes;
-
-        var date = [day, month, year].join('/')+ "\n" + hour+":"+minutes;
+        //התאריך מגיע כ-"Y-m-d H:i:s" - מוצג כמו בטעינת העמוד: d/m/y ומתחת H:i
+        var parts = String(row.date).split(/[- :]/),
+            date = '<div>' + parts[2] + '/' + parts[1] + '/' + String(parts[0]).slice(-2) + '</div>' +
+                   '<div>' + parts[3] + ':' + parts[4] + '</div>';
 
         var message = '<div class="input-label flex-display space-between" data-id="'+row.id+'">'+
             '<div class="part-20">'+row.logo+'</div>'+
-            '<div class="text part-50 text-center">'+row.text+'</div>'+
+            '<div class="text part-50 text-center">'+chatTextHtml(row.text)+'</div>'+
             '<div class="date text-left part-20 font-12">'+date+'</div></div>';
 
         chatList.append(jQuery(message));
+        added = true;
     })
 
-    if (chatList.length) {
-        chatList.scrollTop(chatList[0].scrollHeight);
+    if (added) {
+        scrollChatToBottom();
     }
 
-    if(result.add_message) {
+    //מנקים את התיבה רק אחרי שליחה שהצליחה - לא ברענון האוטומטי (שהיה מוחק טקסט באמצע הקלדה)
+    if(result.sent !== undefined) {
+        chatSending = false;
+    }
+    if(result.sent) {
         jQuery("#newChat").val("");
+        resizeChatInput();
     }
 }
 

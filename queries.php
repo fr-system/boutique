@@ -758,18 +758,56 @@ add_action('wp_ajax_new_chat_ajax', 'new_chat_ajax');
 function new_chat_ajax()
 {
     global $wpdb;
-    //write_log ('new chat user id '.get_current_user_id ());
-    $query = "INSERT into ".$wpdb->prefix."chat(text,task_id,user_id,date) select '" . $_POST['text'] . "'," . $_POST['task_id'] . "," . get_current_user_id () . ",NOW()";
-    run_query ($query,"execute");
-    $query = "SELECT * FROM ".$wpdb->prefix."chat where task_id = " . $_POST['task_id'] ." ORDER BY id DESC LIMIT 1";
-    $rows = run_query ($query);
+    boutique_ensure_chat_text_column();
+    $table = $wpdb->prefix . "chat";
+    $task_id = intval($_POST['task_id']);
+    $text = trim(wp_unslash($_POST['text']));//WP מוסיף לוכסנים ל-POST
+    if ($task_id <= 0 || $text === "") {
+        wp_send_json(["rows" => [], "add_message" => true, "sent" => false]);
+    }
+    //שמירה בטוחה - גרשים, מירכאות וירידות שורה נשמרים כמו שהם
+    //NOW() של מסד הנתונים, כמו הסינון של 30 הדקות ב-get_chat_ajax
+    $ok = $wpdb->query($wpdb->prepare("INSERT INTO {$table} (text, task_id, user_id, date) VALUES (%s, %d, %d, NOW())", $text, $task_id, get_current_user_id()));
+    if (!$ok) {
+        write_log("new_chat_ajax failed: " . $wpdb->last_error);
+        wp_send_json(["rows" => [], "add_message" => true, "sent" => false, "message" => "ההודעה לא נשמרה, יש לנסות שוב"]);
+    }
+    $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $wpdb->insert_id));
     foreach ($rows as $row){
         $row->logo = get_logo_chat($row->user_id);
     }
     wp_send_json([
         "rows" => $rows,
-        "add_message" => true
+        "add_message" => true,
+        "sent" => true
     ]);
+}
+
+//עמודת הטקסט של הצ'אט: אם היא קצרה (VARCHAR וכדומה) - הרחבה חד-פעמית ל-TEXT, עם אותו קידוד ואותו NULL
+function boutique_ensure_chat_text_column()
+{
+    if (get_option('boutique_chat_text_column') == 1) {
+        return;
+    }
+    global $wpdb;
+    $table = $wpdb->prefix . "chat";
+    $column = $wpdb->get_row($wpdb->prepare(
+        "SELECT DATA_TYPE, CHARACTER_SET_NAME, COLLATION_NAME, IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = 'text'",
+        $table));
+    if (!$column) {
+        write_log("boutique_ensure_chat_text_column: column not found " . $wpdb->last_error);
+        return;
+    }
+    if (in_array(strtolower($column->DATA_TYPE), array("char", "varchar", "tinytext"))) {
+        $charset = $column->CHARACTER_SET_NAME ? " CHARACTER SET {$column->CHARACTER_SET_NAME} COLLATE {$column->COLLATION_NAME}" : "";
+        $null = $column->IS_NULLABLE == "YES" ? "NULL" : "NOT NULL";
+        if ($wpdb->query("ALTER TABLE {$table} MODIFY text TEXT{$charset} {$null}") === false) {
+            write_log("boutique_ensure_chat_text_column failed: " . $wpdb->last_error);
+            return;
+        }
+        write_log("boutique_ensure_chat_text_column: text changed from {$column->DATA_TYPE} to TEXT");
+    }
+    update_option('boutique_chat_text_column', 1, true);
 }
 //'.wp_get_attachment_url(9).'
 function get_logo_chat($user_id){

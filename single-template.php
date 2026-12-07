@@ -232,7 +232,7 @@ else{
                     <div class="chat-list">
                         <?php
                         global $wpdb;
-                        $query = "SELECT * FROM ".$wpdb->prefix."chat where task_id = ".$id;
+                        $query = "SELECT * FROM ".$wpdb->prefix."chat where task_id = ".intval($id)." ORDER BY id";//ההודעה האחרונה למטה
                         $chat_list  = run_query($query);
 
                         foreach($chat_list as $message)
@@ -244,7 +244,7 @@ else{
                                 <div class="part-20">
                                     <?php echo get_logo_chat($message->user_id) ?>
                                 </div>
-                                <div class="text part-50 text-center"><?= $message->text?></div>
+                                <div class="text part-50 text-center"><?= nl2br(esc_html($message->text)) ?></div>
                                 <div class="date text-left part-20 font-12">
                                     <div><?=  date('d/m/y', strtotime($message->date))?></div>
                                     <div><?=  date('H:i', strtotime($message->date))?></div>
@@ -254,8 +254,8 @@ else{
                     </div>
                     <div class="new-chat input-label flex-display space-between ">
                         <div class="part-20"><?= get_logo_chat(get_current_user_id())?></div>
-                        <div class="text part-50"><input class="text-center" id="newChat" type="text" placeholder="הכנס הודעה חדשה"/></div>
-                        <div class="date text-left part-20"></div>
+                        <div class="text part-50"><textarea class="text-center" id="newChat" rows="1" placeholder="הכנס הודעה חדשה"></textarea></div>
+                        <div class="part-20"></div><!--כמו עמודת התאריך בהודעות, כדי שהטקסט ימורכז באותו מקום-->
                     </div>
             </div>
          <?php }
