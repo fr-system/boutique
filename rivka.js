@@ -489,7 +489,7 @@ function registerToCalculatePrice(){
 }
 
 function calculateForPayment(total){
-    var discount = parseInt( jQuery("input[name=discount]").autoNumeric('get')||0);
+    var discount = parseFloat( jQuery("input[name=discount]").autoNumeric('get')||0);//הנחה עם ספרות אחרי הנקודה (7.5%)
     var forPayment = total
     if(discount>0){
         forPayment = total*(100-discount)/100;
@@ -508,8 +508,9 @@ function calculatePrice(product){
     }
    // var total_order = parseInt(jQuery(".page.single input[name=total]").autoNumeric('get')||0);
     var unitPrice = parseFloat(product.find('.order_price input').autoNumeric('get'));
-    //מבצע 11+1 - לפני קריאת ההנחה, כי הוא כותב/מנקה אותה. הסה"כ לפי הבקבוקים שמשלמים עליהם בפועל (האחוז מעוגל, לתצוגה)
+    //מבצע 11+1 - לפני קריאת ההנחה, כי הוא מנקה אותה. הסה"כ לפי הבקבוקים שמשלמים עליהם בפועל (בלי אחוז הנחה בשורה)
     var freeUnits = applyElevenPlusOne(product, count);
+    markElevenPlusOne(product, freeUnits);//צבע והערה בשורה שכלולה במבצע
     var discountPercent = parseFloat(product.find('.discount_percent input').autoNumeric('get')||0);
     var calculatedPrice = (unitPrice*count) - (unitPrice*count*discountPercent/100);
     if (freeUnits > 0) {
@@ -602,6 +603,7 @@ function startingDataTable(){
 
     if(tableName == "orders" && currentUrl.includes('single')){
         table.column(".dupl-action").nodes().to$().find("a").hide();
+        markSavedElevenPlusOneRows();//סימון שורות מבצע 11+1 בהזמנה שמורה
     }
     else {
         if(currentUrl.includes('single')){}

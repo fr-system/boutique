@@ -73,21 +73,31 @@ jQuery(document).ready(function($){
         });
     }
 
-    jQuery('input[data-a-sign=₪]').autoNumeric('init', {
+    //מחיר מוצר בקטלוג - עד 3 ספרות אחרי הנקודה, בלי להשלים אפסים (12.5 נשאר 12.5).
+    //מאותחל בנפרד ולא ב-update אחרי האתחול הכללי: האתחול עם mDec 1 כבר מעגל את הערך השמור (12.345 -> 12.3)
+    var productPriceInputs = subjectPage == "products" ? jQuery('input[name=price][data-a-sign="₪"]') : jQuery();
+    productPriceInputs.autoNumeric('init', {
+        vMin: '-9999999999999',
+        mDec: 3,
+        aPad: false,
+        aSign: '₪',
+        wEmpty: 'empty'
+    });
+    jQuery('input[data-a-sign=₪]').not(productPriceInputs).autoNumeric('init', {
         vMin: '-9999999999999',
         mDec: 1,
         aSign: '₪',
         wEmpty: 'empty'
     });
+    //שדות האחוז הם כולם הנחות (בהזמנה, בשורת מוצר, במבצע) - עד 2 ספרות אחרי הנקודה, בלי להשלים אפסים (10% נשאר 10%)
     jQuery('input[data-a-sign="%"]').autoNumeric('init', {
         vMin: '-9999999999999',
-        mDec:0,
+        mDec: 2,
+        aPad: false,
         wEmpty: 'empty',
         aSign: '%',
         pSign: 's'
     });
-    //הנחה בשורת מוצר בהזמנה - 2 ספרות אחרי הנקודה (מבצע 11+1, למשל 8.33%)
-    jQuery('td.discount_percent input[data-a-sign="%"]').autoNumeric('update', {mDec: 2});
 
     // שדה שיש בו רק רווחים נחשב ריק (גם בשדות חובה). הבדיקה בלבד - הערך שנשלח לא משתנה. סיסמאות לא נבדקות כך
     jQuery.validator.setDefaults({
@@ -1123,25 +1133,30 @@ function fill_special_products(result){
         var productsContainer = jQuery(".page.single [name="+result.selector+"]").closest('div');
         productsContainer.find(".checkboxes").remove();
         productsContainer.append(result.checkboxes);
-        //הבחירה השמורה = רק מה שמסומן ברשימה המוצגת (מוצר שסונן החוצה - ספק אחר / לא 12 בארגז - לא נשמר)
-        const checkedProducts = jQuery('input[name="products_buy[]"]:checked').map(function () {return jQuery(this).val();}).get();
-        jQuery("input[name=products_buy]").val(checkedProducts.length === 0 ? "" : JSON.stringify(checkedProducts));
+        //אפשרות ראשונה ברשימה: "כל המוצרים של הספק" = אף מוצר לא מסומן (בלי name - לא נשלחת בשמירה)
+        productsContainer.find(".checkboxes").prepend(
+            '<div class="flex-display align-center all-supplier-products">' +
+            '<input class="pointer" type="checkbox" id="all-supplier-products">' +
+            '<label class="pointer margin-before-10 bold" for="all-supplier-products">כל המוצרים של הספק</label></div>' +
+            '<div class="choose-products-title bold">בחירת מוצרים:</div>');
+        var productChecks = productsContainer.find('input[name="products_buy[]"]');
+        var allProductsCheck = productsContainer.find('#all-supplier-products');
 
-        $(".checkboxes  input[type=checkbox]").on("change",function (){
-            const values = $(".checkboxes input[type=checkbox]:checked")
-                .map(function () {return $(this).val();}).get();
-            const json = JSON.stringify(values);
-            jQuery("input[name=products_buy]").val(json);
+        //הבחירה השמורה = רק מה שמסומן ברשימה המוצגת (מוצר שסונן החוצה - ספק אחר / לא 12 בארגז - לא נשמר).
+        //אין מוצר מסומן - נשמר ריק = כל המוצרים של הספק
+        function saveCheckedProducts() {
+            const checkedProducts = productChecks.filter(':checked').map(function () {return jQuery(this).val();}).get();
+            jQuery("input[name=products_buy]").val(checkedProducts.length === 0 ? "" : JSON.stringify(checkedProducts));
+            allProductsCheck.prop('checked', checkedProducts.length === 0);
+        }
+        saveCheckedProducts();
 
-            var check = $(this);
-            if (check.is(":checked")) {
-                var a = 1;
-            }
-            else{
-                var b = 1;
-            }
-
-        })
+        productChecks.on("change", saveCheckedProducts);
+        allProductsCheck.on("change", function () {
+            //סימון "כל המוצרים" מנקה את המוצרים שנבחרו. ביטול הסימון בלי לבחור מוצר - נשאר מסומן (אין מצב של "אף מוצר")
+            productChecks.prop('checked', false);
+            saveCheckedProducts();
+        });
     }
 }
 

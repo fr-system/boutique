@@ -121,8 +121,8 @@ function elevenPlusOneRows(promotion) {
     });
 }
 
-//כותב את ההנחה בשורת המוצר ומחזיר את מספר הבקבוקים לזיכוי (0 אם המבצע לא חל)
-function applyElevenPlusOne(product, units) {
+//מספר הבקבוקים בהנחה בשורה לפי מבצע 11+1 (0 אם המבצע לא חל) - בלי לשנות כלום בשורה
+function elevenPlusOneFreeUnits(product) {
     if (product.hasClass('bonus') || product.hasClass('promo')) {
         return 0;
     }
@@ -133,20 +133,59 @@ function applyElevenPlusOne(product, units) {
     if ((parseInt(product.find('.units_in_box span').text()) || 0) != ELEVEN_PLUS_ONE_GROUP) {//המבצע רק על מוצרים של 12 בקבוקים בארגז
         return 0;
     }
-    var rows = elevenPlusOneRows(promotion);
     var totalBoxes = 0;
-    rows.each(function () {
+    elevenPlusOneRows(promotion).each(function () {
         totalBoxes += elevenPlusOneBoxes(jQuery(this));
     });
     //מ-4 ארגזים ומעלה (ביחד) - בקבוק על כל ארגז שלם בשורה
-    var freeUnits = totalBoxes >= ELEVEN_PLUS_ONE_MIN_BOXES ? elevenPlusOneBoxes(product) : 0;
-    var discountInput = product.find('.discount_percent input');
-    if (freeUnits > 0 && units > 0) {
-        discountInput.autoNumeric('set', (freeUnits * 100 / units).toFixed(2));
+    return totalBoxes >= ELEVEN_PLUS_ONE_MIN_BOXES ? elevenPlusOneBoxes(product) : 0;
+}
+
+//סימון שורה שכלולה במבצע 11+1: צבע לשורה, והערה בתחתית השורה עצמה (בתוך המסגרת) - tr::after ב-style.css
+//מציג את data-gift-note. לא בתוך תא, כדי לא לשנות את רוחב העמודות. freeUnits = 0 מוריד את הסימון
+function markElevenPlusOne(product, freeUnits) {
+    product.toggleClass('eleven-plus-one', freeUnits > 0);
+    if (freeUnits > 0) {
+        product.attr('data-gift-note', freeUnits + ' בקבוקים מתנה במבצע 11+1');
     } else {
-        //מתחת לסף - ההנחה של המבצע מתבטלת
+        product.removeAttr('data-gift-note');
+    }
+}
+
+//בטעינת הזמנה שמורה (נקרא מ-startingDataTable ב-rivka.js) - מסמנים שורות שבהן המבצע כבר חושב. הסה"כ לא מחושב מחדש (שלא תסומן ההזמנה כשונתה),
+//לכן מסמנים רק אם הסה"כ השמור באמת בלי הבקבוקים (למשל הזמנה שנשמרה לפני שהמבצע נוצר - לא תסומן)
+function markSavedElevenPlusOneRows() {
+    if (typeof promotionsByProduct === 'undefined') {//לא בעמוד הזמנה
+        return;
+    }
+    orderRows().each(function () {
+        var row = jQuery(this);
+        var freeUnits = elevenPlusOneFreeUnits(row);
+        if (freeUnits > 0) {
+            var units = (parseInt(row.find('.count input').val()) || 0) * ELEVEN_PLUS_ONE_GROUP;
+            var unitPrice = parseFloat(row.find('.order_price input').autoNumeric('get')) || 0;
+            var total = parseFloat(row.find('.total input').autoNumeric('get')) || 0;
+            if (Math.abs(unitPrice * (units - freeUnits) - total) > 0.01) {
+                freeUnits = 0;
+            }
+        }
+        markElevenPlusOne(row, freeUnits);
+    });
+}
+
+//מנקה את ההנחה בשורת המוצר ומחזיר את מספר הבקבוקים לזיכוי (0 אם המבצע לא חל)
+function applyElevenPlusOne(product, units) {
+    var promotion = product.hasClass('bonus') || product.hasClass('promo') ? null : getElevenPlusOnePromotion(product);
+    if (!promotion || (parseInt(product.find('.units_in_box span').text()) || 0) != ELEVEN_PLUS_ONE_GROUP) {
+        return 0;
+    }
+    var rows = elevenPlusOneRows(promotion);
+    var freeUnits = elevenPlusOneFreeUnits(product);
+    //לא כותבים אחוז הנחה (8.33% הפריע לספק) - הבקבוקים החינמיים יורדים ישירות מהסה"כ בשורה (calculatePrice).
+    //ההנחה בשורה מתאפסת גם כשהמבצע חל וגם מתחת לסף (שלא יישאר אחוז ישן מהזמנה שנשמרה קודם)
+    product.find('.discount_percent input').val("");
+    if (!(freeUnits > 0 && units > 0)) {
         freeUnits = 0;
-        discountInput.val("");
     }
     //הסף משותף לכל מוצרי המבצע - שינוי בשורה אחת יכול להפעיל או לבטל את המבצע בשורות האחרות.
     //הדגל מונע לולאה: החישוב של השורות האחרות לא מחשב שוב את כולן

@@ -186,6 +186,8 @@ function pdf_style()
         .center { text-align: center; }
         .idx { color: #8A8A8A; width: 24px; }
         .badge { font-size: 8pt; color: #8A6A1F; background-color: #F3E9D2; }
+        .gift-row { background-color: #F6EBD3; }
+        .gift-note { font-size: 9pt; font-weight: bold; color: #8A6418; }
 
         .notes { border-right: 3px solid #C9A24B; background-color: #FAF7F0; padding: 8px 12px; line-height: 1.6; vertical-align: top; }
         .notes-k { color: #8A8A8A; font-size: 9pt; }
@@ -287,7 +289,8 @@ function pdf_info_boxes($right_box, $left_box)
 
 //טבלת נתונים עם כותרת כהה ושורות לסירוגין. $rows - שורות של HTML מוכן, $classes - מחלקה לכל עמודה (num / center / idx)
 //$th_class: מחלקת שורת הכותרות - data-th (שחורה) כברירת מחדל, data-th-soft לכותרת בהירה ונמוכה (טבלאות המשימות)
-function pdf_data_table($headers, $rows, $classes = array(), $th_class = "data-th")
+//$row_classes: מחלקה לכל תאי שורה מסוימת (לפי אינדקס השורה) - במקום צבע השורות לסירוגין, למשל gift-row
+function pdf_data_table($headers, $rows, $classes = array(), $th_class = "data-th", $row_classes = array())
 {
     $html = "<table width='100%' style='border-collapse:collapse;'><thead><tr>";
     foreach ($headers as $i => $header) {
@@ -296,8 +299,9 @@ function pdf_data_table($headers, $rows, $classes = array(), $th_class = "data-t
     $html .= "</tr></thead><tbody>";
     foreach ($rows as $r => $row) {
         $html .= "<tr>";
+        $row_class = !empty($row_classes[$r]) ? $row_classes[$r] . " " : ($r % 2 ? "data-alt " : "");
         foreach (array_values($row) as $i => $cell) {
-            $html .= "<td class='data-td " . ($r % 2 ? "data-alt " : "") . ($classes[$i] ?? "") . "'>" . $cell . "</td>";
+            $html .= "<td class='data-td " . $row_class . ($classes[$i] ?? "") . "'>" . $cell . "</td>";
         }
         $html .= "</tr>";
     }
@@ -372,6 +376,22 @@ function draw_table_pdf($table_name, $filters, $orderby = null)
     return pdf_data_table(array_keys($packet["headers"]), $rows);
 }
 
+//בקבוקים מתנה בשורה לפי מבצע 11+1 (0 אם לא). לא נשמר במסד - מחושב מהשורה השמורה:
+//הוזמן בארגזים של 12, בלי אחוז הנחה, והסה"כ נמוך בדיוק בבקבוק אחד על כל ארגז (fridi.js - applyElevenPlusOne)
+function pdf_eleven_plus_one_gift_units($product, $units_in_box)
+{
+    if (!empty($product->bonus) || $product->order_individual || $units_in_box != 12 || pdf_number($product->discount_percent)) {
+        return 0;
+    }
+    $boxes = intval($product->count);
+    $price = pdf_number($product->order_price);
+    if ($boxes <= 0 || $price <= 0) {
+        return 0;
+    }
+    $paid_units = pdf_number($product->total) / $price;
+    return abs($paid_units - ($boxes * $units_in_box - $boxes)) < 0.01 ? $boxes : 0;
+}
+
 //מסמך הזמנה - למנהל, לסוכן ולהדפסה. עם $supplier_id - הזמנת רכש לספק, רק עם המוצרים שלו
 function pdf_order_document($order_id, $supplier_id = null)
 {
@@ -393,7 +413,17 @@ function pdf_order_document($order_id, $supplier_id = null)
         "{$wpdb->prefix}order_products.bonus" => "asc",
     ));
 
+    //כמות בארגז של המוצרים - בשביל זיהוי שורות של מבצע 11+1
+    $units_in_box = array();
+    $product_ids = array_filter(array_map(function ($p) { return intval($p->product_id); }, $products));
+    if (!empty($product_ids)) {
+        foreach (run_query("SELECT id, units_in_box FROM {$wpdb->prefix}products WHERE id IN (" . implode(',', $product_ids) . ")") as $p) {
+            $units_in_box[intval($p->id)] = intval($p->units_in_box);
+        }
+    }
+
     $rows = array();
+    $row_classes = array();
     $products_total = 0;
     $bonus_count = 0;
     foreach ($products as $i => $product) {
@@ -403,9 +433,14 @@ function pdf_order_document($order_id, $supplier_id = null)
         }
         $products_total += pdf_number($product->total);
         $discount = pdf_number($product->discount_percent);
+        $gift_units = pdf_eleven_plus_one_gift_units($product, $units_in_box[intval($product->product_id)] ?? 0);
+        if ($gift_units > 0) {
+            $row_classes[count($rows)] = "gift-row";//האינדקס של השורה שנוספת עכשיו
+        }
         $rows[] = array(
             $i + 1,
-            pdf_esc($product->name) . ($is_bonus ? " <span class='badge'>&nbsp;בונוס&nbsp;</span>" : ""),
+            pdf_esc($product->name) . ($is_bonus ? " <span class='badge'>&nbsp;בונוס&nbsp;</span>" : "") .
+                ($gift_units > 0 ? "<div class='gift-note'>" . $gift_units . " בקבוקים מתנה במבצע 11+1</div>" : ""),
             $product->order_individual ? "בודדים" : "ארגזים",
             pdf_esc($product->count),
             pdf_money($product->order_price),
@@ -414,7 +449,7 @@ function pdf_order_document($order_id, $supplier_id = null)
         );
     }
     $products_table = pdf_data_table(array("#", "שם המוצר", "יחידה", "כמות", "מחיר", "הנחה", "סה\"כ"), $rows,
-        array("idx", "", "center", "center", "num", "center", "num"));
+        array("idx", "", "center", "center", "num", "center", "num"), "data-th", $row_classes);
 
     $meta = array("מס' הזמנה" => $order->id, "תאריך" => date('d/m/Y H:i', strtotime($order->order_date)));
     $client_rows = array(

@@ -495,6 +495,36 @@ td:hover {
     border-top: var(--b-global-color-light-orange) 1px solid !important;
     border-bottom: var(--b-global-color-light-orange) 1px solid !important;
  }
+/* שורת מוצר שכלולה במבצע 11+1 (fridi.js - markElevenPlusOne) */
+.in-cart.eleven-plus-one td {
+    background-color: #F6EBD3;
+    border-top: var(--b-global-color-gold) 1px solid !important;
+    border-bottom: var(--b-global-color-gold) 1px solid !important;
+}
+table.dataTable tbody tr.in-cart.eleven-plus-one td:first-child{
+    border-right: var(--b-global-color-gold) 1px solid;
+}
+table.dataTable tbody tr.in-cart.eleven-plus-one td:last-child{
+    border-left: var(--b-global-color-gold) 1px solid;
+}
+/* ההערה (data-gift-note) בתחתית שורת המוצר, בתוך המסגרת שלה - התאים מקבלים ריווח למטה בשבילה */
+table.dataTable tbody tr.in-cart.eleven-plus-one {
+    position: relative;
+}
+table.dataTable tbody tr.in-cart.eleven-plus-one > td {
+    padding-bottom: 22px !important;
+}
+table.dataTable tbody tr.in-cart.eleven-plus-one::after {
+    content: attr(data-gift-note);
+    position: absolute;
+    bottom: 3px;
+    right: 15px;
+    color: #8a6418;
+    font-size: 14px;
+    font-weight: bold;
+    white-space: nowrap;
+    pointer-events: none;
+}
 tr:not(.in-cart) .action-bonus{
     display: none;
 }
@@ -1018,6 +1048,18 @@ td.td-buttons a.button {
     row-gap: 2px;
     max-height: 35vh;
     overflow-y: auto;
+}
+/* "כל המוצרים של הספק" - שורה ראשונה לבד, מעל המוצרים (script.js - fill_special_products) */
+.checkboxes .all-supplier-products {
+    grid-column: 1 / -1;
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+    border-bottom: var(--b-global-color-dark-gray) 1px solid;
+}
+/* כותרת "בחירת מוצרים:" מתחת לקו, מעל המוצרים */
+.checkboxes .choose-products-title {
+    grid-column: 1 / -1;
+    margin-bottom: 2px;
 }
 /* "מהמוצרים:" מעל רשימת המוצרים, והרשימה בכל רוחב הטופס */
 .input-label.flex-display.products-buy {

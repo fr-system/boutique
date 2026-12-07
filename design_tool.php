@@ -432,7 +432,7 @@ function specials_gallery($list,$attr = array()){
                     $products_str = implode(', ', array_column($products_res, 'name'));
                     $html .= '<div class="part-10"><strong>מהמוצרים: </strong>' . $products_str . '</div>';
                 }
-                else if ($type == "3") {//11+1 בלי מוצרים מסומנים - על כל המוצרים של הספק
+                else if ($type == "3" || $type == "1") {//11+1 / קנה קבל בלי מוצרים מסומנים - על כל המוצרים של הספק
                     $html .= '<div class="part-10"><strong>מהמוצרים: </strong>כל המוצרים של הספק</div>';
                 }
 
