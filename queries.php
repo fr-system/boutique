@@ -91,6 +91,53 @@ function boutique_ensure_table_columns()
     }
 }
 
+//עמודות ההנחה (אחוזים) - 2 ספרות אחרי הנקודה. עמודה שלמה (INT) שמרה 0.11 כ-0.
+//פעם אחת לכל מסד (בדיקות/ייצור): רק עמודה שלמה או DECIMAL עם פחות מ-2 ספרות משתנה ל-DECIMAL(10,2), עם אותו NULL וברירת מחדל
+add_action('init', 'boutique_ensure_discount_columns');
+function boutique_ensure_discount_columns()
+{
+    if (get_option('boutique_discount_columns') == 1) {
+        return;
+    }
+    global $wpdb;
+    $columns = array(
+        "specials" => "discount",
+        "orders" => "discount",
+        "order_products" => "discount_percent",
+    );
+    $failed = array();
+    foreach ($columns as $table_name => $column_name) {
+        $table = $wpdb->prefix . $table_name;
+        $column = $wpdb->get_row($wpdb->prepare(
+            "SELECT DATA_TYPE, NUMERIC_SCALE, IS_NULLABLE, COLUMN_DEFAULT FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s",
+            $table, $column_name));
+        if (!$column) {
+            $failed[] = "{$table_name}.{$column_name} not found " . $wpdb->last_error;
+            continue;
+        }
+        $type = strtolower($column->DATA_TYPE);
+        $is_integer = in_array($type, array("tinyint", "smallint", "mediumint", "int", "bigint"));
+        $short_decimal = $type == "decimal" && intval($column->NUMERIC_SCALE) < 2;
+        if (!$is_integer && !$short_decimal) {
+            continue;//כבר שומרת ספרות אחרי הנקודה (DECIMAL(x,2), FLOAT, טקסט)
+        }
+        $null = $column->IS_NULLABLE == "YES" ? "NULL" : "NOT NULL";
+        $default_value = $column->COLUMN_DEFAULT === null ? "" : trim($column->COLUMN_DEFAULT, "'");
+        $default = is_numeric($default_value) ? " DEFAULT " . floatval($default_value) : "";
+        if ($wpdb->query("ALTER TABLE {$table} MODIFY {$column_name} DECIMAL(10,2) {$null}{$default}") === false) {
+            $failed[] = "{$table_name}.{$column_name}: " . $wpdb->last_error;
+            continue;
+        }
+        write_log("boutique_ensure_discount_columns: {$table_name}.{$column_name} changed from {$type} to DECIMAL(10,2)");
+    }
+    if (empty($failed)) {
+        update_option('boutique_discount_columns', 1, true);
+    }
+    else {
+        write_log("boutique_ensure_discount_columns failed: " . implode(" | ", $failed));
+    }
+}
+
 function pre_action_query($table_name, $row)
 {
     $update = array();

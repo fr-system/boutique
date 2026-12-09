@@ -444,8 +444,9 @@ function specials_gallery($list,$attr = array()){
                             break;
                         case "2":
                             $html .= '<div class="price_more part-10">'.(!empty($single->price_more) ? "<strong>קנה מעל: </strong>". $single->price_more." ₪" : "") .'</div>';
-                            if(!empty($single->discount)){
-                                $html.='<div class="discount part-10"><strong>קבל הנחה של: </strong>'. $single->discount." %" .'</div>';
+                            if((float)$single->discount > 0){//מהעמודה DECIMAL מגיע "11.00" - מוצג 11, ו-0.11 מוצג 0.11
+                                $discount_text = rtrim(rtrim(number_format((float)$single->discount, 2, '.', ''), '0'), '.');
+                                $html.='<div class="discount part-10"><strong>קבל הנחה של: </strong>'. $discount_text." %" .'</div>';
                             }
                             else if(!empty($single->get) && !empty($single->product_name)) {
                                 $html .= '<div class="part-10"><strong>קבל: </strong>' . $single->get . ' בקבוקי ' . $single->product_name . '</div>';
