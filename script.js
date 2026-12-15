@@ -581,6 +581,11 @@ jQuery(document).ready(function($){
         jQuery("#bout-massage .modal-title").html(title);
         jQuery("#bout-massage .modal-body").html(body);
 
+        //מחיקת לקוח שיש לו חשבוניות בגביה - שואלים אם למחוק גם אותן (ברירת המחדל: להשאיר)
+        if (!btn.data("ajax_func") && subject == "clients" && id) {
+            add_client_collection_question(id);
+        }
+
 
     });
 
@@ -629,6 +634,36 @@ jQuery(function () {
 // בטופס סוכן הסיסמה אינה חובה - השרת דורש אותה רק כשהמייל כבר תפוס
 function isAgentForm(element){
     return jQuery(element).closest("form").find('input[name="table_name"]').val() == "agents";
+}
+
+//בחלון מחיקת לקוח: אם יש לו חשבוניות בגביה - בחירה אם להשאיר אותן או למחוק אותן יחד עם הלקוח.
+//השדה delete_collection נשלח עם טופס המחיקה (save_single_data)
+function add_client_collection_question(client_id) {
+    var modal = jQuery("#bout-massage");
+    var body = modal.find(".modal-body");
+    jQuery.ajax({
+        url: "/wp-admin/admin-ajax.php",
+        data: {action: "client_collection_count", client_id: client_id},
+        dataType: 'json',
+        method: 'POST'
+    }).done(function (result) {
+        //החלון כבר נסגר, או נפתח בינתיים למחיקה של לקוח אחר
+        if (!modal.hasClass("show") || String(modal.find('[name="id"]').val()) !== String(client_id)) {
+            return;
+        }
+        var count = parseInt(result && result.count, 10) || 0;
+        if (count <= 0) {
+            return;
+        }
+        body.find(".client-collection-question").remove();
+        body.append(
+            '<div class="client-collection-question">' +
+                '<div class="bold">ללקוח יש ' + count + ' חשבוניות בגביה. מה לעשות בהן?</div>' +
+                '<label><input type="radio" name="delete_collection" value="0" checked> להשאיר את החשבוניות</label>' +
+                '<label><input type="radio" name="delete_collection" value="1"> למחוק את החשבוניות יחד עם הלקוח</label>' +
+            '</div>'
+        );
+    });
 }
 
 function removeRowSuccess(form,result){

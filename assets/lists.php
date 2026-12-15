@@ -64,7 +64,8 @@ const BOUTIQUE_TABLES = array(
             "tables" =>array(
                 array("table_name"=>"orders","action"=>"update"),
                 array("table_name"=>"tasks","action"=>"update"),
-                array("table_name"=>"clients_branches","action"=>"remove"),
+                //בסניפים העמודה של הלקוח היא main_client_id (ולא client_id)
+                array("table_name"=>"clients_branches","action"=>"remove","field"=>"main_client_id"),
             )
         )
 

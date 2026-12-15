@@ -290,6 +290,8 @@ function archive_header($table_name, $view_only = false,$attr = null)
                             <select  name="supplier_id" id="supplier_id">
                                 <?= build_select_options ("suppliers");?>
                             </select>
+                            <!-- 1 = לפתוח קודם את חלון התאמת העמודות (בכל קליטה); 0 = לקלוט (אחרי שמירת ההתאמה) -->
+                            <input type="hidden" name="remap" value="1"/>
                         </span>
                     </form>
                 <?php } ?>

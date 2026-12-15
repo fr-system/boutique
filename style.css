@@ -1487,3 +1487,216 @@ input[name="sending_reminder"] {
 tr .status-options span.ellipse {
     min-width: 0;
 }
+
+/* חלון התאמת עמודות של קובץ גביה מספק */
+/* החלון רחב כמעט כמו המסך ונכנס בגובה המסך: רק טבלת התצוגה של הקובץ גוללת, אם בכלל */
+/* min-width: 0 - מבטל את min-width: fit-content הכללי של .modal-dialog (assets/style.css),
+   שמותח את החלון לרוחב טבלת הקובץ ומוציא אותו מהמסך; הרוחב קבוע לפי המסך, והטבלה גוללת לרוחב בתוכו */
+#supplier_column_mapping_modal .modal-dialog {
+    min-width: 0;
+    width: min(1500px, 96vw);
+    max-width: min(1500px, 96vw);
+    margin: 1.5vh auto;
+}
+#supplier_column_mapping_modal .modal-content {
+    max-height: 97vh;
+}
+#supplier_column_mapping_modal .modal-header,
+#supplier_column_mapping_modal .modal-footer {
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+#supplier_column_mapping_modal .column-mapping-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 12px 24px;
+    font-size: 15px;
+}
+#supplier_column_mapping_modal .mapping-intro {
+    background: var(--b-global-color-light-gray);
+    border-inline-start: 4px solid var(--b-global-color-gold);
+    padding: 6px 12px;
+    margin-bottom: 12px;
+    line-height: 1.5;
+    white-space: normal;
+}
+#supplier_column_mapping_modal .mapping-section {
+    min-width: 0;
+    margin-bottom: 12px;
+}
+#supplier_column_mapping_modal .mapping-section:last-child {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0;
+}
+#supplier_column_mapping_modal .mapping-section h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 17px;
+    font-weight: bold;
+    margin-bottom: 4px;
+}
+#supplier_column_mapping_modal .mapping-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--b-global-color-gold);
+    color: #FFFFFF;
+    font-size: 14px;
+}
+#supplier_column_mapping_modal .mapping-optional {
+    font-weight: normal;
+    font-size: 14px;
+    color: #777777;
+}
+#supplier_column_mapping_modal .mapping-hint {
+    color: #555555;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+#supplier_column_mapping_modal .required-star {
+    color: #c0392b;
+    font-weight: bold;
+}
+#supplier_column_mapping_modal .mapping-section h4 .mapping-hint {
+    margin: 0 10px 0 0;
+    font-weight: normal;
+}
+/* כרטיס לכל שדה: הבחירה מהקובץ למעלה והשדה במערכת למטה, באותה מסגרת */
+#supplier_column_mapping_modal .column-mapping-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: stretch;
+}
+#supplier_column_mapping_modal .mapping-legend {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    gap: 6px;
+    color: #555555;
+    font-size: 13px;
+    padding-inline-end: 4px;
+}
+#supplier_column_mapping_modal .mapping-card {
+    width: 170px;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--b-global-color-dark-gray);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #FFFFFF;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+#supplier_column_mapping_modal .mapping-card:focus-within {
+    box-shadow: 0 0 0 2px var(--b-global-color-light-orange);
+}
+#supplier_column_mapping_modal .mapping-card.is-mapped {
+    border-color: var(--b-global-color-gold);
+}
+#supplier_column_mapping_modal .mapping-card select {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid #E5E5E5;
+    border-radius: 0;
+    font-size: 14px;
+    cursor: pointer;
+    outline: none;
+    /* החץ של הדפדפן צמוד לקצה ו-padding לא מזיז אותו - חץ משלנו, 10px מהקצה השמאלי (RTL), והטקסט לא עולה עליו */
+    -webkit-appearance: none;
+    appearance: none;
+    padding: 6px 10px 6px 30px;
+    background: #FFFFFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231A7870' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat left 10px center;
+    text-overflow: ellipsis;
+}
+#supplier_column_mapping_modal .mapping-target {
+    flex: 1 1 auto;
+    background: var(--b-global-color-light-light-blue);
+    padding: 5px 8px;
+    font-size: 14px;
+    font-weight: bold;
+    text-align: start;
+}
+#supplier_column_mapping_modal .mapping-card.is-mapped .mapping-target {
+    background: #FBF1DE;
+}
+#supplier_column_mapping_modal .mapping-arrow {
+    color: var(--b-global-color-dark-green);
+    font-size: 12px;
+}
+#supplier_column_mapping_modal .excel-table-container {
+    flex: 1 1 auto;
+    min-height: 120px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: auto;
+    border: 1px solid var(--b-global-color-dark-gray);
+    border-radius: 6px;
+}
+#supplier_column_mapping_modal .excel-rows {
+    width: 100%;
+    border-spacing: 0 !important;
+}
+#supplier_column_mapping_modal .excel-rows th {
+    position: sticky;
+    top: 0;
+    background: var(--b-global-color-light-gray);
+    border-bottom: 1px solid var(--b-global-color-dark-gray);
+}
+#supplier_column_mapping_modal .excel-rows tr:nth-child(even) td {
+    background: #FCFCFC;
+}
+#supplier_column_mapping_modal .excel-rows .mapped-column,
+#supplier_column_mapping_modal .excel-rows tr:nth-child(even) td.mapped-column {
+    background: var(--b-global-color-light-orange);
+}
+#supplier_column_mapping_modal .excel-rows .mapped-to {
+    font-size: 12px;
+    font-weight: normal;
+    color: var(--b-global-color-dark-green);
+}
+
+/* חלון מחיקת לקוח: שאלה מה לעשות בחשבוניות שלו בגביה */
+#bout-massage .client-collection-question {
+    margin-top: 15px;
+    padding: 10px 12px;
+    background: var(--b-global-color-light-gray);
+    border-inline-start: 4px solid var(--b-global-color-gold);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+/* כל תשובה כמו כפתור: מעבר עכבר - מסגרת ורקע בהירים, התשובה שנבחרה - זהב */
+#bout-massage .client-collection-question label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border: 1px solid var(--b-global-color-dark-gray);
+    border-radius: 6px;
+    background: #FFFFFF;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+#bout-massage .client-collection-question label:hover {
+    border-color: var(--b-global-color-gold);
+    background: #FBF1DE;
+}
+#bout-massage .client-collection-question label:has(input:checked) {
+    border-color: var(--b-global-color-gold);
+    background: var(--b-global-color-light-orange);
+    font-weight: bold;
+}
+#bout-massage .client-collection-question input[type="radio"] {
+    accent-color: var(--b-global-color-gold);
+    margin: 0;
+}

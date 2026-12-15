@@ -185,8 +185,9 @@ function run_action_query($table_name, $id, $action, $options)
 
             if(isset($table_options["linked_tables"])){
                 $linked_tables = $table_options["linked_tables"];
-                $field = $linked_tables["field"];
                 foreach($linked_tables["tables"] as $linked_table){
+                    //לטבלה מקושרת אפשר להגדיר עמודה משלה ("field"), כשהשם שלה שונה מהעמודה המשותפת
+                    $field = $linked_table["field"] ?? $linked_tables["field"];
                     $linked_table_name = $wpdb->prefix . $linked_table["table_name"];
                     switch ($linked_table["action"]){
                         case "update":
@@ -464,6 +465,11 @@ function save_single_data()
 
    // write_log("run_action_query ".json_encode($result));
     run_action_query ($table_name, $id, $action, $result);
+    //מחיקת לקוח: החשבוניות שלו בגביה נמחקות רק אם בחרו בזה בחלון המחיקה (אחרת נשארות כמו שהן). באותה טרנזקציה
+    if ($action == "remove" && $table_name == "clients" && !empty($_POST["delete_collection"]) && !empty($id) && is_manager()) {
+        $client_ids = implode(',', array_map('intval', explode(',', $id)));
+        run_query("DELETE FROM {$wpdb->prefix}collection WHERE client_id IN ({$client_ids})", "execute");
+    }
     if (!$_POST["id"]) {
             $id = $wpdb->insert_id;
         //$id = $wpdb->get_var ("SELECT MAX(id) FROM {$wpdb->prefix}" . $table_name);

@@ -799,6 +799,21 @@ function get_payment_until($payment_term_id,$date)
     return $newDate;
 }
 
+//לפני מחיקת לקוח: כמה חשבוניות יש לו בגביה - כדי לשאול בחלון המחיקה אם למחוק גם אותן
+add_action('wp_ajax_client_collection_count', 'client_collection_count');
+function client_collection_count()
+{
+    if (!is_manager()) {
+        wp_send_json(array("count" => 0));
+    }
+    global $wpdb;
+    $count = intval($wpdb->get_var($wpdb->prepare(
+        "SELECT COUNT(*) FROM {$wpdb->prefix}collection WHERE client_id = %d",
+        intval($_POST["client_id"] ?? 0)
+    )));
+    wp_send_json(array("count" => $count));
+}
+
 add_action('wp_ajax_checking_duplicates', 'checking_duplicates');
 function checking_duplicates()
 {

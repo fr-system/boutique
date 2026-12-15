@@ -16,8 +16,10 @@ jQuery(document).ready(function($){
         $(this).closest('form').find('.input-label').removeClass('hidden');
         $(this).closest('form').addClass("margin-after-10");
     })
+    //בכל קליטה נפתח קודם חלון התאמת העמודות (remap=1) עם הבחירות הקיימות של הספק; הקליטה עצמה רק אחרי "שמירה וקליטת הקובץ"
     jQuery("select[name=supplier_id]").on("change",function (){
-        $(this).closest('form').find('input[type=file]').click();
+        $(this).closest('form').find('input[name=remap]').val("1");
+        $(this).closest('form').find('input[type=file]').val('').click();
     })
 
     jQuery('input[type="file"][name="bills"]').on('change', function () {
@@ -46,20 +48,76 @@ function import_excel_done(form,data){
         jQuery(".page .archive-table tbody").prepend(data.rows);
         //setDataTable();
     }
-    show_slider_message(data.message);
-    //alert(data.msg);
+    if (data.new_clients && data.new_clients.length) {
+        //נוצרו לקוחות חדשים: חלון שנשאר פתוח עם הסיכום וקישור לכרטיס של כל לקוח (במקום ההודעה שנעלמת)
+        var modal = jQuery('#collection_new_clients_modal');
+        modal.find('.import-summary').html(data.message);
+        var list = modal.find('.new-clients-list').empty();
+        jQuery.each(data.new_clients, function (i, client) {
+            list.append(
+                jQuery('<li>').append(
+                    jQuery('<a target="_blank" class="gold underline">').attr('href', client.url).text(client.name),
+                    jQuery('<span>').text(' (ח"פ ' + client.BnNumber + ')')
+                )
+            );
+        });
+        openModal('#collection_new_clients_modal');
+    } else {
+        show_slider_message(data.message);
+    }
+    //אפשר לבחור שוב את אותו קובץ (אחרת אין change בשדה הקובץ)
+    form.find('input[type=file]').val('');
+    form.find('input[name=remap]').val("1");
 }
 
 function choose_supplier_column_mapping(form, data){
-    jQuery('#supplier_column_mapping_modal').find('input[name=supplier_id]').val(data.supplier_id);
-    jQuery('#supplier_column_mapping_modal').find('table.excel-rows').html(data.excel_rows);
-    jQuery('#supplier_column_mapping_modal').find('select').html(data.columns_options);
+    var modal = jQuery('#supplier_column_mapping_modal');
+    //הודעות "שדה זה הוא חובה" מפתיחה קודמת של החלון לא נשארות (גם כשהבחירות של הספק כבר ממולאות).
+    //לפני מילוי הערכים - כדי שהאיפוס לא ייגע בהם
+    var validator = modal.data('validator');
+    if (validator) {
+        validator.resetForm();
+    }
+    modal.find('label.error').remove();
+    modal.find('.error').removeClass('error');
+    modal.find('input[name=supplier_id]').val(data.supplier_id);
+    modal.find('.supplier-name').text(data.supplier_name || 'הספק');
+    modal.find('table.excel-rows').html(data.excel_rows);
+    modal.find('select').html(data.columns_options);
+    //בעריכה - הבחירות הקיימות של הספק
+    jQuery.each(data.current_mapping || {}, function (field_name, column_index) {
+        modal.find('select[name="field_name[' + field_name + ']"]').val(String(column_index));
+    });
+    mark_mapped_columns();
 
     openModal("#supplier_column_mapping_modal");
 }
 
+//בטבלת התצוגה של הקובץ: העמודות שכבר נבחרו נצבעות, ובכותרת שלהן מופיע לאיזה שדה הן נכנסות
+function mark_mapped_columns() {
+    var modal = jQuery('#supplier_column_mapping_modal');
+    var preview = modal.find('table.excel-rows');
+    preview.find('.mapped-column').removeClass('mapped-column');
+    preview.find('.mapped-to').remove();
+    modal.find('.mapping-card select').each(function () {
+        var column = jQuery(this).val();
+        var mapped = column !== '' && column !== null;
+        //כרטיס של שדה שנבחרה לו עמודה מסומן (מסגרת זהב)
+        jQuery(this).closest('.mapping-card').toggleClass('is-mapped', mapped);
+        if (!mapped) {
+            return;
+        }
+        var nth = parseInt(column, 10) + 1;
+        preview.find('tr > :nth-child(' + nth + ')').addClass('mapped-column');
+        preview.find('tr:first > :nth-child(' + nth + ')')
+            .append(jQuery('<div class="mapped-to">').text('← ' + jQuery(this).data('label')));
+    });
+}
+jQuery(document).on('change', '#supplier_column_mapping_modal .mapping-card select', mark_mapped_columns);
+
 function import_from_xlsx(form, data){
     closeModal();
+    jQuery('#importCollection input[name=remap]').val("0");
     jQuery('#importCollection').submit();
 }
 
