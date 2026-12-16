@@ -689,25 +689,37 @@ function startingDataTable(){
 
 
     jQuery('.filter-by-area .filter-value').on('keyup change', function () {
-
-
-
-        if(tableName == "specials"){
-            onFilterGalery()
+        //גלריה (מוצרים בתצוגת גלריה, מבצעים) - אין טבלה, מסננים את הכרטיסים
+        if(isGalleryView()){
+            onFilterGalery();
         }
         else{ table.draw(); }
     });
 }
 
+//האם העמוד מוצג כגלריה (כרטיסים) ולא כטבלה
+function isGalleryView(){
+    return jQuery('.archive-gallery').length > 0;
+}
+
+//ניקוי הסינון: בגלריה - כל הכרטיסים מוצגים; בטבלה - איפוס החיפוש
+function clearArchiveFilter(){
+    if(isGalleryView()){
+        jQuery('.archive-gallery .single').show();
+    }
+    else{
+        table.search('').columns().search('').draw();
+    }
+}
+
 function viewFilterByArea(){
     jQuery(".filter-by-area").toggleClass("hidden");
     jQuery('.filter-value').val("");
-    table.search('').columns().search('').draw();
-
+    clearArchiveFilter();
 }
 function onSelectFilterBy(filterBy){
-    table.search('').columns().search('').draw();
     jQuery('.filter-value').val("");
+    clearArchiveFilter();
     var fieldName =  jQuery(filterBy).val();
     var widget =  jQuery(filterBy).data("widget");
     var listName =  jQuery(filterBy).data("list-name");
@@ -732,6 +744,20 @@ function onSelectFilterBy(filterBy){
             select.empty();
             select.append('<option value="">הכל</option>');
 
+            if(isGalleryView()){
+                //בגלריה - האפשרויות מהערכים שבכרטיסים
+                var values = [];
+                jQuery('.archive-gallery .single').each(function () {
+                    var value = getGalleryFieldValue(jQuery(this), fieldName);
+                    if(value && values.indexOf(value) === -1) values.push(value);
+                });
+                values.sort(function (a, b) { return a.localeCompare(b, 'he'); });
+                jQuery.each(values, function (i, value) {
+                    select.append(jQuery('<option>', {value: value, text: value}));
+                });
+                break;
+            }
+
             table
                 .column(columnIndex)
                 .data()
@@ -752,35 +778,58 @@ function onSelectFilterBy(filterBy){
     //table.draw();
 }
 
+//ערך שדה בכרטיס גלריה: קודם data-<field_name> (מוצרים - products_gallery), אחרת אלמנט עם class בשם השדה (מבצעים)
+function getGalleryFieldValue(card, fieldName){
+    var value = card.attr('data-' + fieldName);
+    if (value === undefined) {
+        value = card.find('.' + fieldName).first().text();
+    }
+    return (value || '').trim();
+}
+
 function onFilterGalery(){
     const option = jQuery('.filter-by option:selected');
     const widgetType = option.data('widget');
     var fieldName =  option.val();
-    var valueToSearch;
+    var cards = jQuery('.archive-gallery .single');
+    var matches;
+
     if (widgetType === 'text') {
-        valueToSearch = jQuery('input.filter-value').val();
+        var text = (jQuery('input.filter-value').val() || '').trim().toLowerCase();
+        matches = function (value) { return value.toLowerCase().includes(text); };
+        if (!text) matches = null;
+    }
+    else if (widgetType === 'select' || widgetType === "radio" || widgetType === "status") {
+        var selected = jQuery('select.filter-value').val();
+        matches = function (value) { return value === selected; };
+        if (!selected) matches = null;
     }
     else if (widgetType === 'date' || widgetType === 'datetime-local') {
         const from = jQuery('.filter-value.filter-from').val();
         const to = jQuery('.filter-value.filter-to').val();
-        if (!from || !to) {
-            return true;
+        matches = null;
+        if (from && to) {
+            const fromDate = new Date(from);
+            const toDate = new Date(to);
+            toDate.setHours(23, 59, 59, 999);
+            matches = function (value) {
+                const [day, month, year] = value.split(' ')[0].split('/');
+                const cardDate = new Date(year, month - 1, day);
+                return cardDate >= fromDate && cardDate <= toDate;
+            };
         }
     }
-    else if (widgetType === 'select' || widgetType === "radio" || widgetType === "status") {
-         valueToSearch = jQuery('select.filter-value').val();
+
+    //בלי ערך לסינון - כל הכרטיסים
+    if (!matches) {
+        cards.show();
+        return;
     }
-
-    $('.archive-gallery .single').each(function () {
-         var field = $(this).find('.'+fieldName).text().trim();
-
-        if (field.includes(valueToSearch)) {
-            $(this).show();
-        } else {
-            $(this).hide();
-        }
+    cards.each(function () {
+        var card = jQuery(this);
+        var value = getGalleryFieldValue(card, fieldName);
+        card.toggle(value !== '' && matches(value));
     });
-
 }
 
 //האם ההזמנה שבעמוד אושרה (הסימון מ-single-template.php)

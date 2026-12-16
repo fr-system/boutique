@@ -374,7 +374,11 @@ function products_gallery($products)
 {?>
     <div class="grid-display archive-gallery">
         <?php foreach ($products as $product){?>
-            <a href="single?subject=products&action=edit&id=<?= $product->id?>" class="border-dark-gray pointer single flex-display direction-column space-between product font-15 padding-15" data-id="<?php echo $product->id?>">
+            <a href="single?subject=products&action=edit&id=<?= $product->id?>" class="border-dark-gray pointer single flex-display direction-column space-between product font-15 padding-15" data-id="<?php echo $product->id?>"
+               <?php //הערכים לסינון בגלריה (onFilterGalery ב-rivka.js) - לפי field_name של העמודות; ספק - השם ולא ה-id ?>
+               data-name="<?= esc_attr($product->name ?? '') ?>" data-barcode="<?= esc_attr($product->barcode ?? '') ?>"
+               data-supplier_id="<?= esc_attr($product->supplier_name ?? '') ?>" data-price="<?= esc_attr($product->price ?? '') ?>"
+               data-year="<?= esc_attr($product->year ?? '') ?>">
                 <div class="product-img part-60">
                         <?php if($product->image_id){  ?>
                             <img class="" src="<?php echo wp_get_attachment_url($product->image_id) ?>" />
