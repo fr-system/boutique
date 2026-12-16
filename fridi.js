@@ -83,6 +83,8 @@ function choose_supplier_column_mapping(form, data){
     modal.find('input[name=supplier_id]').val(data.supplier_id);
     modal.find('.supplier-name').text(data.supplier_name || 'הספק');
     modal.find('table.excel-rows').html(data.excel_rows);
+    var rowsCount = parseInt(data.rows_count, 10) || 0;
+    modal.find('.excel-rows-count').text('(' + (rowsCount === 1 ? 'שורה אחת' : rowsCount + ' שורות') + ')');
     modal.find('select').html(data.columns_options);
     //בעריכה - הבחירות הקיימות של הספק
     jQuery.each(data.current_mapping || {}, function (field_name, column_index) {

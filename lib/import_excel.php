@@ -15,8 +15,8 @@ const COLLECTION_IMPORT_CLIENT_FIELDS = array(
     "client_address" => "address",
     "client_email" => "email",
 );
-//כמה שורות דוגמה מהקובץ מוצגות בחלון מיפוי העמודות (בלי שורת הכותרות)
-const COLLECTION_IMPORT_PREVIEW_ROWS = 9;
+//תנאי התשלום של לקוח שנוצר מהקליטה: 2 = שוטף+60 (הערכים ב-assets/lists.php, החישוב ב-get_payment_until)
+const COLLECTION_IMPORT_NEW_CLIENT_PAYMENT_TERM = 2;
 //כמה מספרי שורות לפרט בהודעת הסיום לכל סיבת דילוג
 const COLLECTION_IMPORT_MAX_LISTED = 15;
 
@@ -183,7 +183,7 @@ function import_from_xlsx()
         }
         $row_to_table["client_id"] = intval($client->id);
 
-        //לתשלום עד: מהקובץ אם יש, אחרת לפי תנאי התשלום של הלקוח (לקוח חדש בלי תנאי תשלום - תאריך החשבונית)
+        //לתשלום עד: מהקובץ אם יש, אחרת לפי תנאי התשלום של הלקוח (לקוח חדש מהקליטה - שוטף+60)
         $payment_until_index = array_search("payment_until", $mapping);
         $payment_until = $payment_until_index === false ? null : collection_import_date_value($raw_row[$payment_until_index] ?? null);
         $row_to_table["payment_until"] = $payment_until ?? get_payment_until($client->payment_term_id, $date);
@@ -353,7 +353,8 @@ function collection_import_send_mapping_request($supplier_id, $rows, $header_ind
     }
     $html_rows .= "</tr>";
 
-    $shown = 0;
+    //כל שורות הקובץ (בלי שורות ריקות) - הטבלה בחלון גוללת, והכותרות נשארות למעלה
+    $rows_count = 0;
     foreach ($rows as $index => $row) {
         if ($index <= $header_index || collection_import_is_empty_row($row)) {
             continue;
@@ -363,9 +364,7 @@ function collection_import_send_mapping_request($supplier_id, $rows, $header_ind
             $html_rows .= "<td>" . esc_html(collection_import_text_value($row[$c] ?? null)) . "</td>";
         }
         $html_rows .= "</tr>";
-        if (++$shown >= COLLECTION_IMPORT_PREVIEW_ROWS) {
-            break;
-        }
+        $rows_count++;
     }
 
     wp_send_json(array(
@@ -373,6 +372,8 @@ function collection_import_send_mapping_request($supplier_id, $rows, $header_ind
         'supplier_id' => $supplier_id,
         'supplier_name' => (string)$wpdb->get_var($wpdb->prepare("SELECT name FROM {$wpdb->prefix}suppliers WHERE id = %d", $supplier_id)),
         'excel_rows' => $html_rows,
+        //כמות השורות בטבלה (בלי שורת הכותרות) - מוצגת בכותרת "כך נראה הקובץ"
+        'rows_count' => $rows_count,
         'columns_options' => $html_options,
         //המיפוי הקיים (שדה => עמודה) - כדי שבעריכה הבחירות הקודמות יופיעו בחלון
         'current_mapping' => (object)array_flip($mapping),
@@ -380,12 +381,15 @@ function collection_import_send_mapping_request($supplier_id, $rows, $header_ind
     ));
 }
 
-//לקוח חדש לח"פ שלא קיים: הפרטים מהקובץ (לפי המיפוי), בלי סוכן ובלי תנאי תשלום, עם הערה להשלים פרטים.
+//לקוח חדש לח"פ שלא קיים: הפרטים מהקובץ (לפי המיפוי), תנאי תשלום שוטף+60, בלי סוכן, עם הערה להשלים פרטים.
 //מחזיר את הלקוח (id, name, payment_term_id) או null אם השמירה נכשלה
 function collection_import_create_client($BnNumber, $mapping, $formatted_row, $supplier_name)
 {
     global $wpdb;
-    $client = array("BnNumber" => $BnNumber);
+    $client = array(
+        "BnNumber" => $BnNumber,
+        "payment_term_id" => COLLECTION_IMPORT_NEW_CLIENT_PAYMENT_TERM,
+    );
     foreach (COLLECTION_IMPORT_CLIENT_FIELDS as $mapping_field => $client_field) {
         $index = array_search($mapping_field, $mapping);
         if ($index === false) {
@@ -400,7 +404,7 @@ function collection_import_create_client($BnNumber, $mapping, $formatted_row, $s
         $client["name"] = "לקוח ח\"פ " . $BnNumber;
     }
     $client["note"] = "נוצר מקליטת קובץ גביה" . ($supplier_name !== '' ? " של הספק " . $supplier_name : "")
-        . " ב-" . date('d/m/Y') . " - להשלים פרטים (סוכן, תנאי תשלום)";
+        . " ב-" . date('d/m/Y') . " - להשלים פרטים (סוכן)";
 
     if ($wpdb->insert($wpdb->prefix . "clients", $client) === false) {
         write_log("import_from_xlsx: create client failed BnNumber {$BnNumber} " . $wpdb->last_error);
@@ -409,7 +413,7 @@ function collection_import_create_client($BnNumber, $mapping, $formatted_row, $s
     return (object)array(
         "id" => intval($wpdb->insert_id),
         "name" => $client["name"],
-        "payment_term_id" => null,
+        "payment_term_id" => COLLECTION_IMPORT_NEW_CLIENT_PAYMENT_TERM,
     );
 }
 
@@ -517,7 +521,7 @@ function supplier_column_mapping_modal(){
                     <p class="mapping-intro">
                         הקובץ של כל ספק בנוי אחרת. כאן בוחרים באיזו עמודה בקובץ נמצא כל פרט.
                         הבחירות נשמרות לספק ויופיעו מוכנות בקליטה הבאה - רק לוודא שהן נכונות וללחוץ "שמירה וקליטת הקובץ".
-                        בטבלה שבתחתית החלון מוצגות השורות הראשונות של הקובץ, והעמודה שבוחרים נצבעת בה.
+                        בטבלה שבתחתית החלון מוצג כל הקובץ, והעמודה שבוחרים נצבעת בה.
                     </p>
 
                     <div class="mapping-section">
@@ -544,7 +548,7 @@ function supplier_column_mapping_modal(){
                     </div>
 
                     <div class="mapping-section">
-                        <h4><span class="mapping-step">3</span>כך נראה הקובץ</h4>
+                        <h4><span class="mapping-step">3</span>כך נראה הקובץ <span class="mapping-optional excel-rows-count"></span></h4>
                         <div class="excel-table-container">
                             <table class="excel-rows">
                             </table>
@@ -570,7 +574,7 @@ function supplier_column_mapping_modal(){
                 </div>
                 <div class="modal-body padding-30 flex-display direction-column font-15">
                     <div class="import-summary margin-after-10"></div>
-                    <span class="bold margin-after-10">הלקוחות נפתחו בלי סוכן ובלי תנאי תשלום. לחיצה על לקוח פותחת את הכרטיס שלו להשלמת הפרטים:</span>
+                    <span class="bold margin-after-10">הלקוחות נפתחו בתנאי תשלום שוטף+60 ובלי סוכן. לחיצה על לקוח פותחת את הכרטיס שלו להשלמת הפרטים:</span>
                     <ul class="new-clients-list"></ul>
                 </div>
                 <div class="modal-footer">
