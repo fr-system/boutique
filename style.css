@@ -1562,6 +1562,11 @@ tr .status-options span.ellipse {
     font-size: 14px;
     margin-bottom: 8px;
 }
+/* מה נכנס לשדה כשלא בוחרים לו עמודה (למשל תאריך החשבונית - תאריך היום) */
+#supplier_column_mapping_modal .mapping-default {
+    font-size: 12px;
+    color: #777777;
+}
 #supplier_column_mapping_modal .required-star {
     color: #c0392b;
     font-weight: bold;

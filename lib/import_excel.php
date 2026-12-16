@@ -147,8 +147,10 @@ function import_from_xlsx()
             "imported_at" => date('Y-m-d H:i:s'),
         );
 
+        //תאריך החשבונית: לא חובה במיפוי - כשלא נבחרה לו עמודה נכנס תאריך היום.
+        //כשנבחרה עמודה והתאריך בשורה חסר או לא תקין - השורה מדולגת (כמו קודם)
         $date_index = array_search("date", $mapping);
-        $date = $date_index === false ? null : collection_import_date_value($raw_row[$date_index] ?? null);
+        $date = $date_index === false ? current_time('Y-m-d') : collection_import_date_value($raw_row[$date_index] ?? null);
         if ($date === null) {
             $skipped["bad_date"][] = $excel_row_number;
             continue;
@@ -484,7 +486,7 @@ function save_list_data(){
     ]);
 }
 //שדות המיפוי בחלון: כרטיס לכל שדה - למעלה בוחרים עמודה מהקובץ, ומתחת (באותה מסגרת) השדה במערכת שהיא נכנסת אליו.
-//$fields: [שם השדה במיפוי => [כותרת, חובה?]]
+//$fields: [שם השדה במיפוי => [כותרת, חובה?, (לא חובה) מה נכנס כשלא בוחרים עמודה]]
 function collection_import_mapping_table($fields)
 {
     ?>
@@ -497,6 +499,9 @@ function collection_import_mapping_table($fields)
             <div class="mapping-card">
                 <select name="field_name[<?= esc_attr($field_name) ?>]" data-label="<?= esc_attr($field[0]) ?>" <?= $field[1] ? 'required' : '' ?>></select>
                 <div class="mapping-target"><span class="mapping-arrow">&#x2B07;</span> <?= esc_html($field[0]) ?><?= $field[1] ? ' <span class="required-star">*</span>' : '' ?></div>
+                <?php if (!empty($field[2])) { ?>
+                    <div class="mapping-default"><?= esc_html($field[2]) ?></div>
+                <?php } ?>
             </div>
         <?php } ?>
     </div>
@@ -529,7 +534,7 @@ function supplier_column_mapping_modal(){
                         <?php collection_import_mapping_table(array(
                             "BnNumber" => array('ח"פ של הלקוח', true),
                             "doc_number" => array("מספר חשבונית", true),
-                            "date" => array("תאריך החשבונית", true),
+                            "date" => array("תאריך החשבונית", false, "בלי בחירה - תאריך היום"),
                             "obligation" => array("סכום", true),
                             "doc_type" => array("חיוב / זיכוי", false),
                             "payment_until" => array("לתשלום עד", false),
