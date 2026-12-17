@@ -394,8 +394,39 @@ function products_gallery($products)
     </div>
     <?php
 }
+//מבצע מחיר לפי כמות (סוג 4): מוסיף לכל מבצע את המחיר הרגיל לבקבוק (regular_price) והכמות בארגז (units_in_box) של המוצר שלו
+function specials_add_regular_prices($list){
+    global $wpdb;
+    $product_ids = array();
+    foreach ($list as $single) {
+        if ($single->type == "4" && intval($single->product_get) > 0 && !isset($single->regular_price)) {
+            $product_ids[] = intval($single->product_get);
+        }
+    }
+    if (empty($product_ids)) {
+        return;
+    }
+    $products = array();
+    foreach (run_query("SELECT id, price, units_in_box FROM {$wpdb->prefix}products WHERE id IN (" . implode(',', array_unique($product_ids)) . ")") as $p) {
+        $products[intval($p->id)] = $p;
+    }
+    foreach ($list as $single) {
+        $product = $products[intval($single->product_get ?? 0)] ?? null;
+        if ($single->type == "4" && $product && !isset($single->regular_price)) {
+            $single->regular_price = (float)$product->price;
+            $single->units_in_box = intval($product->units_in_box);
+        }
+    }
+}
+
+//מחיר עם 2 ספרות אחרי הנקודה (45.5 -> 45.50)
+function special_price_text($price){
+    return number_format((float)$price, 2, '.', ',');
+}
+
 function specials_gallery($list,$attr = array()){
     global $wpdb;
+    specials_add_regular_prices($list);
     ?>
 
     <div class="grid-display archive-gallery">
@@ -428,12 +459,13 @@ function specials_gallery($list,$attr = array()){
                 <?php
                 $html = "";
                 //11+1 (סוג 3) - הסף קבוע (4 ארגזים), אין "קנה כמות"
-                if(!empty($single->buy) && $type != "3") {
+                //מחיר מבצע לפי כמות (סוג 4) - הכמות מוצגת בשורה של המבצע עצמו
+                if(!empty($single->buy) && $type != "3" && $type != "4") {
                     $html .= '<div class="buy part-10">' . "<strong>קנה כמות: </strong>" . $single->buy . '</div>';
                 }
                 $products = json_decode($single->products_buy);
 
-                if((!empty($single->buy) || $type == "3") && is_array($products) && count($products) > 0) {
+                if((!empty($single->buy) || $type == "3") && $type != "4" && is_array($products) && count($products) > 0) {
                     $products_res = run_query("SELECT name FROM {$wpdb->prefix}products WHERE id in(" . implode(',', array_map('intval', $products)) . ")");
                     $products_str = implode(', ', array_column($products_res, 'name'));
                     $html .= '<div class="part-10"><strong>מהמוצרים: </strong>' . $products_str . '</div>';
@@ -460,6 +492,19 @@ function specials_gallery($list,$attr = array()){
                             break;
                         case "3":
                             $html .= "מ-4 ארגזים ומעלה (ביחד מהמוצרים במבצע): על כל ארגז של 12 בקבוקים - בקבוק אחד מתנה";
+                            break;
+                        case "4":
+                            if(!empty($single->product_name)) {
+                                $html .= '<div class="part-10"><strong>מוצר: </strong>' . esc_html($single->product_name) . '</div>';
+                            }
+                            if(!empty($single->buy)) {
+                                $html .= '<div class="part-10"><strong>קנה: </strong>' . intval($single->buy) . ' ' .
+                                    ($single->buy_unit == "boxes" ? "ארגזים" : "בקבוקים") . ' ומעלה</div>';
+                            }
+                            if((float)$single->special_price > 0) {
+                                $html .= '<div class="part-10"><strong>מחיר מבצע: </strong>₪' . special_price_text($single->special_price) . ' לבקבוק' .
+                                    (isset($single->regular_price) ? ' (במקום ₪' . special_price_text($single->regular_price) . ')' : '') . '</div>';
+                            }
                             break;
                     }
                 echo $html;

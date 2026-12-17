@@ -86,7 +86,17 @@ jQuery(document).ready(function($){
         aSign: '₪',
         wEmpty: 'empty'
     });
-    jQuery('input[data-a-sign=₪]').not(productPriceInputs).autoNumeric('init', {
+    //מחיר לבקבוק - 2 ספרות אחרי הנקודה (מבצע מחיר לפי כמות): מחיר המבצע בטופס מבצע, והמחיר בשורות ההזמנה
+    //(שמקבל את מחיר המבצע כמו שהוא). גם הם מאותחלים בנפרד, מאותה סיבה
+    var unitPriceInputs = subjectPage == "specials" ? jQuery('input[name=special_price][data-a-sign="₪"]') :
+        (subjectPage == "orders" ? jQuery('td.order_price input[data-a-sign="₪"]') : jQuery());
+    unitPriceInputs.autoNumeric('init', {
+        vMin: '-9999999999999',
+        mDec: 2,
+        aSign: '₪',
+        wEmpty: 'empty'
+    });
+    jQuery('input[data-a-sign=₪]').not(productPriceInputs).not(unitPriceInputs).autoNumeric('init', {
         vMin: '-9999999999999',
         mDec: 1,
         aSign: '₪',
@@ -245,6 +255,23 @@ jQuery(document).ready(function($){
                     //בלי מוצרים מסומנים - המבצע על כל המוצרים של הספק (12 בקבוקים בארגז)
 
                     break;
+                case "4"://מחיר מבצע לפי כמות - מוצר אחד, כמות ויחידה, מחיר לבקבוק
+                    jQuery('.page.single input[name=price_more]').val("");
+                    jQuery('.page.single input[name=discount]').val("");
+                    jQuery('.page.single input[name=get]').val("");
+                    jQuery('input[name="products_buy[]"]').prop('checked', false);
+                    jQuery('.page.single input[name=products_buy]').val("");//המוצר של המבצע הוא product_get
+                    if (!(jQuery('.page.single select[name=product_get]').val() &&
+                        parseInt(jQuery('.page.single input[name=buy]').val()) > 0 &&
+                        jQuery('.page.single input[name=buy_unit]').val() &&
+                        parseFloat(jQuery('.page.single input[name=special_price]').autoNumeric('get')) > 0)) {
+                        good = false;
+                    }
+                    break;
+            }
+            if (type_id != "4") {//שדות של מבצע מחיר לפי כמות - לא נשמרים בסוגים אחרים
+                jQuery('.page.single input[name=buy_unit]').val("");
+                jQuery('.page.single input[name=special_price]').val("");
             }
 
             if(!good){
@@ -1157,6 +1184,29 @@ function singleSpecialsPage(){    //מבצעים
 
     jQuery('.page.single .grid-display ').append('<div class="type-3 hidden" >מ-4 ארגזים ומעלה (ביחד מהמוצרים במבצע): על כל ארגז של 12 בקבוקים - בקבוק אחד מתנה (מתוך ההזמנה)</div>');
     jQuery('.page.single input[name=discount]').closest("div").after('<div class="type-2 hidden stretch" >או</div>')
+    //מבצע מחיר לפי כמות: המחיר הרגיל של המוצר שנבחר, ומחיר המבצע לארגז
+    //(המחיר הרגיל - שורה שלמה; המקום שלו בטופס נקבע ב-onSelectType)
+    jQuery('.page.single select[name=product_get]').closest("div").after('<div class="type-4 hidden stretch special-regular-price bold"></div>');
+    jQuery('.page.single input[name=special_price]').closest("div").after('<div class="type-4 hidden special-box-price"></div>');
+    jQuery('.page.single input[name=special_price]').on("keyup change", showSpecialBoxPrice);
+    //המקום המקורי של השדות שמבצע מחיר לפי כמות מסדר אחרת - בשאר הסוגים הם חוזרים לכאן (onSelectType)
+    jQuery.each(specialQuantityFields(), function (name, field) {
+        field.before('<span class="hidden field-place-' + name + '"></span>');
+    });
+    //הספק מתחיל שורה חדשה בטופס (בכל סוגי המבצעים); הלחצנים ארגזים/בקבוקים צמודים זה לזה (style.css)
+    jQuery('.page.single select[name=supplier_id]').closest(".input-label").addClass("new-grid-row");
+    jQuery('.page.single input[name=buy_unit]').closest(".status-options").addClass("buy-unit-options");
+
+    //תיאור המבצע מוצג גם בכותרת העמוד, תוך כדי הקלדה
+    var titleDescript = jQuery('<span class="font-30 bold special-title-descript"></span>');
+    jQuery('.page.single .title-page > span').first().after(titleDescript);
+    var descriptInput = jQuery('.page.single input[name=descript]');
+    function showDescriptInTitle() {
+        var descript = jQuery.trim(descriptInput.val() || "");
+        titleDescript.text(descript ? " - " + descript : "");
+    }
+    descriptInput.on("input change", showDescriptInTitle);
+    showDescriptInTitle();
 
     //onSelectType טוען גם את מוצרי הספק (onSelectSupplier)
     var selectedOption = jQuery(".page.single select[name=type]").find('option:selected');
@@ -1211,6 +1261,9 @@ function onSelectSupplier(supplier_id){
 function fill_special_products(result){
     if(result.options) {
         jQuery(".page.single select[name=" + result.selector +"]").eq(0).html(result.options);
+        if (result.selector == "product_get") {//החלפת ספק - המוצר שנבחר (והמחיר שלו) יכול להשתנות
+            onSelectProduct_get(jQuery(".page.single select[name=product_get]").val());
+        }
     }
     else if(result.checkboxes){
         //החלפת ספק - הרשימה של הספק הקודם מוחלפת, לא מתווספת אליה
@@ -1253,6 +1306,32 @@ function onSelectType(type_id){
     jQuery('.page.single select[name=product_get]').closest("div").addClass("hidden");
     jQuery('.page.single .type-3').addClass("hidden");
     jQuery('.page.single .type-2').addClass("hidden");
+    jQuery('.page.single input[name=buy_unit]').closest(".input-label").addClass("hidden");
+    jQuery('.page.single input[name=special_price]').closest("div").addClass("hidden");
+    jQuery('.page.single .type-4').addClass("hidden");
+    //מבצע מחיר לפי כמות - הסדר: ספק ומוצר, קנה כמות ויחידת כמות (שורה), המחיר הרגיל (שורה), מחיר מבצע ומחיר לארגז.
+    //בשאר הסוגים השדות חוזרים למקום המקורי ("ממוצר" ליד "קבל כמות")
+    var fields = specialQuantityFields();
+    if (type_id == "4") {
+        var supplierDiv = jQuery('.page.single select[name=supplier_id]').closest(".input-label");
+        supplierDiv.after(fields.product_get, fields.buy, fields.buy_unit, jQuery('.page.single .special-regular-price'),
+            fields.special_price, jQuery('.page.single .special-box-price'));
+    } else {
+        jQuery.each(fields, function (name, field) {
+            jQuery('.page.single .field-place-' + name).after(field);
+        });
+        fields.product_get.after(jQuery('.page.single .special-regular-price'));
+        fields.special_price.after(jQuery('.page.single .special-box-price'));
+    }
+    //קנה כמות ומחיר מבצע מתחילים שורה חדשה רק במבצע הזה
+    fields.buy.toggleClass("new-grid-row", type_id == "4");
+    fields.special_price.toggleClass("new-grid-row", type_id == "4");
+    //בכל המבצעים המוצר הוא "ממוצר" (המוצר שמקבלים), במבצע מחיר לפי כמות - המוצר שבמבצע
+    var productGetLabel = jQuery('.page.single label[for=product_get]');
+    if (productGetLabel.data("label") === undefined) {
+        productGetLabel.data("label", productGetLabel.text());
+    }
+    productGetLabel.text(type_id == "4" ? "מוצר:" : productGetLabel.data("label"));
 
     switch (type_id){
         case "1":
@@ -1282,9 +1361,81 @@ function onSelectType(type_id){
             jQuery('.page.single select[name=product_get]').closest("div").addClass("hidden");
             jQuery('.page.single .type-3').removeClass("hidden");
             break;
+        case "4"://מחיר מבצע לפי כמות
+            jQuery('.page.single select[name=product_get]').closest("div").removeClass("hidden");
+            jQuery('.page.single input[name=buy]').closest("div").removeClass("hidden");
+            jQuery('.page.single input[name=buy_unit]').closest(".input-label").removeClass("hidden");
+            if (!jQuery('.page.single input[name=buy_unit]').val()) {//ברירת מחדל - ארגזים, כמו בשורת הזמנה
+                jQuery('.page.single input[name=buy_unit]').val("boxes").closest(".status-options").find(".ellipse[data-value=boxes]").removeClass("un-value");
+            }
+            jQuery('.page.single input[name=special_price]').closest("div").removeClass("hidden");
+            jQuery('.page.single .type-4').removeClass("hidden");
+            break;
     }
     //רשימת המוצרים תלויה בסוג המבצע (11+1 - רק 12 בקבוקים בארגז), לכן נטענת מחדש
     onSelectSupplier(jQuery(".page.single select[name=supplier_id]").val());
+}
+
+//השדות שמבצע מחיר לפי כמות מסדר בטופס בסדר משלו (onSelectType) - שם השדה: ה-div שלו בטופס
+function specialQuantityFields() {
+    return {
+        product_get: jQuery('.page.single select[name=product_get]').closest(".input-label"),
+        buy: jQuery('.page.single input[name=buy]').closest(".input-label"),
+        buy_unit: jQuery('.page.single input[name=buy_unit]').closest(".input-label"),
+        special_price: jQuery('.page.single input[name=special_price]').closest(".input-label"),
+    };
+}
+
+//מבצע מחיר לפי כמות: המחיר הרגיל והכמות בארגז של המוצר שנבחר (נשמרים על התיבה בשביל חישוב המחיר לארגז)
+var specialProductInfo = {price: null, units_in_box: 0};
+function onSelectProduct_get(product_id) {
+    specialProductInfo = {price: null, units_in_box: 0};
+    showSpecialPrices();
+    if (!product_id) {
+        return;
+    }
+    jQuery.ajax({
+        url: "/wp-admin/admin-ajax.php",
+        data: {action: "get_product_price", product_id: product_id},
+        dataType: 'json',
+        method: 'POST'
+    }).done(function (result) {
+        if (jQuery(".page.single select[name=product_get]").val() != product_id) {//בינתיים נבחר מוצר אחר
+            return;
+        }
+        specialProductInfo = result;
+        showSpecialPrices();
+    });
+}
+
+function formatSpecialPrice(price) {
+    return "₪" + price.toLocaleString("he-IL", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
+function showSpecialPrices() {
+    var regular = jQuery('.page.single .special-regular-price');
+    if (specialProductInfo.price === null || specialProductInfo.price === undefined) {
+        regular.text("");
+    } else {
+        var text = "המחיר הרגיל: " + formatSpecialPrice(specialProductInfo.price) + " לבקבוק";
+        if (specialProductInfo.units_in_box > 1) {
+            text += ", " + formatSpecialPrice(specialProductInfo.price * specialProductInfo.units_in_box) +
+                " לארגז של " + specialProductInfo.units_in_box;
+        }
+        regular.text(text);
+    }
+    showSpecialBoxPrice();
+}
+
+function showSpecialBoxPrice() {
+    var boxPrice = jQuery('.page.single .special-box-price');
+    var specialPrice = parseFloat(jQuery('.page.single input[name=special_price]').autoNumeric('get'));
+    if (specialPrice > 0 && specialProductInfo.units_in_box > 1) {
+        boxPrice.text("מחיר המבצע לארגז של " + specialProductInfo.units_in_box + ": " +
+            formatSpecialPrice(specialPrice * specialProductInfo.units_in_box));
+    } else {
+        boxPrice.text("");
+    }
 }
 
 

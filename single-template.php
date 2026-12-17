@@ -262,6 +262,7 @@ else{
          else if($table_name == "orders"){ //מבצעים
              $filters=array( array("filter_type"=>"filter","filter_field"=>"date_end", "filter_value"=>"date_end >= CURDATE() || date_end is null"));
              $promotions= get_data_table ("specials",$filters);
+             specials_add_regular_prices($promotions);//מבצע מחיר לפי כמות - המחיר הרגיל בקטלוג (fridi.js)
              ?>
             <div class="specials-area border-dark-gray padding-20" style="flex-basis:23%;height: 95%;overflow-y: hidden">
                 <div class="specials-corner text-center background-dark-green bold margin-bottom-10">פינת מבצעים</div>
@@ -276,6 +277,9 @@ else{
         const promotionsBySupplier = {};
 
         promotions.forEach(p => {
+            if (p.type == "4") {//מחיר מבצע לפי כמות - לפי המוצר שלו (product_get), ב-applyQuantityPrice (fridi.js)
+                return;
+            }
             if (p.products_buy && p.products_buy!='""' && p.products_buy.trim()!='') {
                 const products = JSON.parse(p.products_buy);
                 //רשימה ריקה = מבצע לכל המוצרים של הספק

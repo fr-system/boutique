@@ -51,7 +51,7 @@ function boutique_ensure_tasks_reminder_columns()
 add_action('init', 'boutique_ensure_table_columns');
 function boutique_ensure_table_columns()
 {
-    $version = 3;
+    $version = 4;
     $columns = array(
         "clients" => array(
             "mobile2" => "VARCHAR(50) NULL AFTER mobile",//טלפון נוסף
@@ -61,6 +61,10 @@ function boutique_ensure_table_columns()
             "bank_number" => "VARCHAR(10) NULL",//מספר בנק (מהרשימה BANKS)
             "bank_branch" => "VARCHAR(10) NULL AFTER bank_number",//מספר סניף
             "bank_account" => "VARCHAR(30) NULL AFTER bank_branch",//מספר חשבון
+        ),
+        "specials" => array(
+            "buy_unit" => "VARCHAR(10) NULL",//מבצע מחיר לפי כמות: יחידת "קנה כמות" (BUY_UNITS)
+            "special_price" => "DECIMAL(10,2) NULL",//מבצע מחיר לפי כמות: מחיר המבצע לבקבוק
         ),
     );
     if (intval(get_option('boutique_table_columns_version')) >= $version) {

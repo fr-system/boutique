@@ -265,6 +265,89 @@ function applyElevenPlusOne(product, units) {
     return freeUnits;
 }
 
+//מבצע מחיר לפי כמות (סוג 4): מי שמזמין בשורת המוצר לפחות "קנה כמות" (בבקבוקים, או בארגזים = הבקבוקים שבהם) -
+//המחיר לבקבוק בשורה מתחלף למחיר המבצע. מתחת לכמות - חוזר המחיר הרגיל מהקטלוג (regular_price, single-template.php)
+
+//המבצעים מסוג 4 של המוצר בשורה (בלי שורות בונוס/מבצע)
+function quantityPricePromotions(product) {
+    if (typeof promotions === 'undefined' || product.hasClass('bonus') || product.hasClass('promo')) {//לא בעמוד הזמנה
+        return [];
+    }
+    var product_id = parseInt(product.find(".product_id span").text() || 0);
+    return promotions.filter(pro => pro.type == "4" && parseInt(pro.product_get) == product_id &&
+        parseFloat(pro.special_price) > 0 && pro.regular_price !== undefined && pro.regular_price !== null);
+}
+
+//הכמות בבקבוקים שממנה המבצע חל
+function quantityPriceThreshold(promotion, product) {
+    var buy = parseInt(promotion.buy) || 0;
+    return promotion.buy_unit == "boxes" ? buy * (parseInt(product.find('.units_in_box span').text()) || 1) : buy;
+}
+
+//המבצע שחל על כמות הבקבוקים בשורה - אם כמה חלים (מדרגות), הזול ביותר. null אם אף אחד
+function quantityPricePromotion(product, units) {
+    var best = null;
+    quantityPricePromotions(product).forEach(pro => {
+        var threshold = quantityPriceThreshold(pro, product);
+        if (threshold > 0 && units >= threshold && (!best || parseFloat(pro.special_price) < parseFloat(best.special_price))) {
+            best = pro;
+        }
+    });
+    return best;
+}
+
+//המחיר בשורה הוא מחיר של אחד המבצעים (שניהם עם 2 ספרות אחרי הנקודה)
+function isQuantityPrice(price, productPromotions) {
+    return productPromotions.some(pro => Math.abs(price - parseFloat(pro.special_price)) < 0.006);
+}
+
+//סימון שורה במחיר מבצע: צבע לשורה והערה בתחתית השורה (tr::after ב-style.css). promotion = null מוריד את הסימון
+function markQuantityPrice(product, promotion) {
+    product.toggleClass('quantity-price', !!promotion);
+    if (promotion) {
+        product.attr('data-price-note', 'מחיר מבצע ₪' + parseFloat(promotion.special_price).toFixed(2) + ' לבקבוק במקום ₪' + parseFloat(promotion.regular_price).toFixed(2));
+    } else {
+        product.removeAttr('data-price-note');
+    }
+}
+
+//נקרא מ-calculatePrice לפני קריאת המחיר: מחליף את המחיר בשורה למחיר המבצע, או מחזיר את המחיר הרגיל. units = בקבוקים בשורה.
+//מוצר בלי מבצע כזה - המחיר בשורה לא משתנה. מחיר רגיל חוזר רק אם המחיר בשורה הוא מחיר של מבצע (לא דורסים מחיר שמור אחר)
+function applyQuantityPrice(product, units) {
+    var productPromotions = quantityPricePromotions(product);
+    if (productPromotions.length == 0) {
+        markQuantityPrice(product, null);
+        return;
+    }
+    var priceInput = product.find('.order_price input');
+    var currentPrice = parseFloat(priceInput.autoNumeric('get')) || 0;
+    var promotion = units > 0 ? quantityPricePromotion(product, units) : null;
+    var newPrice = currentPrice;
+    if (promotion) {
+        newPrice = parseFloat(promotion.special_price);
+    } else if (isQuantityPrice(currentPrice, productPromotions)) {
+        newPrice = parseFloat(productPromotions[0].regular_price);
+    }
+    if (Math.abs(newPrice - currentPrice) > 0.0001) {
+        priceInput.autoNumeric('set', newPrice);
+    }
+    markQuantityPrice(product, promotion);
+}
+
+//בטעינת הזמנה שמורה (startingDataTable ב-rivka.js) - מסמנים שורות שכבר במחיר המבצע, בלי לחשב מחדש (שלא תסומן ההזמנה כשונתה)
+function markSavedQuantityPriceRows() {
+    if (typeof promotions === 'undefined') {//לא בעמוד הזמנה
+        return;
+    }
+    orderRows().each(function () {
+        var row = jQuery(this);
+        var units = (parseInt(row.find('.count input').val()) || 0) > 0 ? countUnitsForProduct(row) : 0;
+        var promotion = units > 0 ? quantityPricePromotion(row, units) : null;
+        var currentPrice = parseFloat(row.find('.order_price input').autoNumeric('get')) || 0;
+        markQuantityPrice(row, promotion && isQuantityPrice(currentPrice, [promotion]) ? promotion : null);
+    });
+}
+
 function checkPromotions(product, currentValue){
     var sourceKey = product.find(".sort-column").text();
     var supplier_id = parseInt(product.find(".supplier_id span").text() || 0);

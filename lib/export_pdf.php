@@ -392,6 +392,25 @@ function pdf_eleven_plus_one_gift_units($product, $units_in_box)
     return abs($paid_units - ($boxes * $units_in_box - $boxes)) < 0.01 ? $boxes : 0;
 }
 
+//מבצע מחיר לפי כמות (סוג 4) שהשורה נמכרה בו (null אם לא). לא נשמר במסד - מזוהה מהשורה השמורה:
+//המחיר בשורה הוא מחיר המבצע (2 ספרות אחרי הנקודה) והכמות בשורה עומדת ב"קנה כמות" (fridi.js - applyQuantityPrice)
+function pdf_quantity_price_special($product, $units_in_box, $specials)
+{
+    if (!empty($product->bonus) || empty($specials)) {
+        return null;
+    }
+    $count = intval($product->count);
+    $units = $product->order_individual ? $count : $count * $units_in_box;
+    $price = pdf_number($product->order_price);
+    foreach ($specials as $special) {
+        $threshold = $special->buy_unit == "boxes" ? intval($special->buy) * $units_in_box : intval($special->buy);
+        if ($threshold > 0 && $units >= $threshold && abs($price - (float)$special->special_price) < 0.006) {
+            return $special;
+        }
+    }
+    return null;
+}
+
 //מסמך הזמנה - למנהל, לסוכן ולהדפסה. עם $supplier_id - הזמנת רכש לספק, רק עם המוצרים שלו
 function pdf_order_document($order_id, $supplier_id = null)
 {
@@ -413,12 +432,19 @@ function pdf_order_document($order_id, $supplier_id = null)
         "{$wpdb->prefix}order_products.bonus" => "asc",
     ));
 
-    //כמות בארגז של המוצרים - בשביל זיהוי שורות של מבצע 11+1
+    //כמות בארגז והמחיר בקטלוג של המוצרים - בשביל זיהוי שורות של מבצע 11+1 ושל מחיר מבצע לפי כמות
     $units_in_box = array();
+    $catalog_prices = array();
+    //מבצעי מחיר לפי כמות של המוצרים - גם מבצע שכבר הסתיים, כי ההזמנה יכולה להיות מתקופת המבצע
+    $quantity_specials = array();
     $product_ids = array_filter(array_map(function ($p) { return intval($p->product_id); }, $products));
     if (!empty($product_ids)) {
-        foreach (run_query("SELECT id, units_in_box FROM {$wpdb->prefix}products WHERE id IN (" . implode(',', $product_ids) . ")") as $p) {
+        foreach (run_query("SELECT id, units_in_box, price FROM {$wpdb->prefix}products WHERE id IN (" . implode(',', $product_ids) . ")") as $p) {
             $units_in_box[intval($p->id)] = intval($p->units_in_box);
+            $catalog_prices[intval($p->id)] = (float)$p->price;
+        }
+        foreach (run_query("SELECT product_get, buy, buy_unit, special_price FROM {$wpdb->prefix}specials WHERE type = 4 AND special_price > 0 AND product_get IN (" . implode(',', array_unique($product_ids)) . ")") as $s) {
+            $quantity_specials[intval($s->product_get)][] = $s;
         }
     }
 
@@ -434,13 +460,24 @@ function pdf_order_document($order_id, $supplier_id = null)
         $products_total += pdf_number($product->total);
         $discount = pdf_number($product->discount_percent);
         $gift_units = pdf_eleven_plus_one_gift_units($product, $units_in_box[intval($product->product_id)] ?? 0);
-        if ($gift_units > 0) {
+        $product_id = intval($product->product_id);
+        $quantity_special = pdf_quantity_price_special($product, $units_in_box[$product_id] ?? 0, $quantity_specials[$product_id] ?? array());
+        if ($gift_units > 0 || $quantity_special) {
             $row_classes[count($rows)] = "gift-row";//האינדקס של השורה שנוספת עכשיו
+        }
+        $quantity_note = "";
+        if ($quantity_special) {
+            $quantity_note = "מחיר מבצע: מ-" . intval($quantity_special->buy) . " " . ($quantity_special->buy_unit == "boxes" ? "ארגזים" : "בקבוקים");
+            $regular_price = $catalog_prices[$product_id] ?? 0;
+            if ($regular_price > pdf_number($product->order_price)) {
+                $quantity_note .= " (במקום " . pdf_money($regular_price) . ")";
+            }
         }
         $rows[] = array(
             $i + 1,
             pdf_esc($product->name) . ($is_bonus ? " <span class='badge'>&nbsp;בונוס&nbsp;</span>" : "") .
-                ($gift_units > 0 ? "<div class='gift-note'>" . $gift_units . " בקבוקים מתנה במבצע 11+1</div>" : ""),
+                ($gift_units > 0 ? "<div class='gift-note'>" . $gift_units . " בקבוקים מתנה במבצע 11+1</div>" : "") .
+                ($quantity_note ? "<div class='gift-note'>" . $quantity_note . "</div>" : ""),
             $product->order_individual ? "בודדים" : "ארגזים",
             pdf_esc($product->count),
             pdf_money($product->order_price),

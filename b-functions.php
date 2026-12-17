@@ -734,6 +734,19 @@ function is_needed_apostrophe($widget,$un_apostrophe,$save_as_text)
     return "";
 }
 
+//טופס מבצע מחיר לפי כמות (סוג 4): המחיר הרגיל לבקבוק והכמות בארגז של המוצר שנבחר
+add_action('wp_ajax_get_product_price', 'get_product_price');
+function get_product_price()
+{
+    global $wpdb;
+    $product_id = intval($_POST["product_id"] ?? 0);
+    $product = $product_id ? $wpdb->get_row($wpdb->prepare(
+        "SELECT price, units_in_box FROM {$wpdb->prefix}products WHERE id = %d", $product_id)) : null;
+    wp_send_json(array(
+        "price" => $product ? (float)$product->price : null,
+        "units_in_box" => $product ? intval($product->units_in_box) : 0,
+    ));
+}
 
 add_action('wp_ajax_get_client_details', 'get_client_details');
 function get_client_details($client_id)

@@ -2,7 +2,8 @@
 const SPECIAL_TYPE = array(
     array("value"=>"1","text"=>"קנה קבל"),
     array("value"=>"2","text"=>"קנה מעל"),
-    array("value"=>"3","text"=>"11+1")
+    array("value"=>"3","text"=>"11+1"),
+    array("value"=>"4","text"=>"מחיר מבצע לפי כמות")
 );
 //בנקים בישראל - קוד הבנק לפי בנק ישראל, ושם הבנק. נשמר רק הקוד (suppliers.bank_number)
 const BANKS = array(
@@ -334,17 +335,24 @@ const BOUTIQUE_TABLES = array(
             "male_female" => "male",
             "single" => "מבצע",
             "columns" => array(
-                array("field_name" => "descript","label"=>"תיאור המבצע","widget" => "text","required"=>true),
-                array("field_name" => "date_end", "widget" => "date", "label" => "תאריך סיום"),
                 array("field_name" => "type", "widget" => "select", "label" => "סוג מבצע","required"=>true,"options"=>SPECIAL_TYPE),
+                array("field_name" => "date_end", "widget" => "date", "label" => "תאריך סיום"),
+                array("field_name" => "descript","label"=>"תיאור המבצע","widget" => "text","required"=>true),
                 array("field_name" => "supplier_id", "widget" => "select","label"=>"ספק", "join_table" => "suppliers", "join_value" => "name","required"=>true),
                 array("field_name" => "price_more","widget" => "text","label"=>"קנה מעל סכום","un_apostrophe" => true,"sign"=>"₪","stretch"=>true),
                 array("field_name" => "discount","widget" => "text","label"=>"קבל הנחה של","un_apostrophe" => true,"sign"=>"%"),
                 array("field_name" => "buy", "widget" => "number", "label" => "קנה כמות"),
+                array("field_name" => "buy_unit", "widget" => "status", "label" => "יחידת כמות", "save_as_text"=> true, "hide_in_table"=>true,
+                    //מבצע מחיר לפי כמות (סוג 4): "קנה כמות" נספרת בארגזים או בבקבוקים. לחצנים כמו ארגזים/בודדים בשורת הזמנה. מחיר המבצע תמיד לבקבוק
+                    "values"=>array(
+                        "boxes"=>array("class"=>"background-light-light-blue","label"=> "ארגזים"),
+                        "bottles"=>array("class"=>"background-dark-green","label"=> "בקבוקים"),
+                    )),
                 array("field_name" => "products_buy" ,"widget" => "special",//בלי label - ברשימה עצמה יש "כל המוצרים של הספק" ו"בחירת מוצרים:"
                 "add_class"=>"direction-column products-buy","save_as_text"=> true ,"field_id"=>"product_id","hide_in_table"=>true),
                 array("field_name" => "get", "widget" => "number", "label" => "קבל כמות"),
                 array("field_name" => "product_get" ,"widget" => "select","label"=>"ממוצר","save_as_text"=> true ,"field_id"=>"product_id"/*,"hide_in_table"=>true*/, "join_table" => "products", "join_value" => "name"),
+                array("field_name" => "special_price","widget" => "text","label"=>"מחיר מבצע לבקבוק","un_apostrophe" => true,"sign"=>"₪","hide_in_table"=>true),
             )
         ),
 );

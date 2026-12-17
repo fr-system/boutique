@@ -507,6 +507,7 @@ function calculatePrice(product){
         count=count*unitsInBox;
     }
    // var total_order = parseInt(jQuery(".page.single input[name=total]").autoNumeric('get')||0);
+    applyQuantityPrice(product, count);//מבצע מחיר לפי כמות - לפני קריאת המחיר, כי הוא מחליף אותו
     var unitPrice = parseFloat(product.find('.order_price input').autoNumeric('get'));
     //מבצע 11+1 - לפני קריאת ההנחה, כי הוא מנקה אותה. הסה"כ לפי הבקבוקים שמשלמים עליהם בפועל (בלי אחוז הנחה בשורה)
     var freeUnits = applyElevenPlusOne(product, count);
@@ -604,6 +605,7 @@ function startingDataTable(){
     if(tableName == "orders" && currentUrl.includes('single')){
         table.column(".dupl-action").nodes().to$().find("a").hide();
         markSavedElevenPlusOneRows();//סימון שורות מבצע 11+1 בהזמנה שמורה
+        markSavedQuantityPriceRows();//סימון שורות במחיר מבצע לפי כמות בהזמנה שמורה
     }
     else {
         if(currentUrl.includes('single')){}
