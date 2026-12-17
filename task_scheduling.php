@@ -289,27 +289,7 @@ function send_agents_tasks_mail()
     }
 }
 
-//טבלת משימות למייל (inline style): נושא, לקוח, פירוט, תאריך יעד וכפתור למעבר למשימה במערכת
-function tasks_mail_table($title, $tasks, $color = "#1A7870")
-{
-    $cell = 'padding:8px 10px; border-bottom:1px solid #EFE6D2;';
-    $html = '<div style="font-size:16px; font-weight:700; color:' . $color . '; margin:18px 0 8px 0;">' . esc_html($title)
-        . ' <span style="font-size:13px; font-weight:400; color:#8A8A8A;">(' . (count($tasks) == 1 ? "משימה אחת" : count($tasks) . " משימות") . ')</span></div>'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px; color:#1A1A1A; text-align:right; border:1px solid #EFE6D2; border-radius:8px; border-collapse:separate; margin-bottom:8px;">'
-        . '<tr style="background-color:#FAF7F0;"><th style="' . $cell . '">נושא</th><th style="' . $cell . '">לקוח</th><th style="' . $cell . '">פירוט</th>'
-        . '<th style="' . $cell . ' text-align:center;">תאריך יעד</th><th style="' . $cell . '"></th></tr>';
-    foreach ($tasks as $n => $task) {
-        $url = get_site_url() . '/single?subject=tasks&action=edit&id=' . intval($task->id);
-        $html .= '<tr' . ($n % 2 ? ' style="background-color:#FCFBF8;"' : '') . '>'
-            . '<td style="' . $cell . ' font-weight:700;">' . esc_html($task->subject_text) . '</td>'
-            . '<td style="' . $cell . '">' . esc_html($task->client_name) . '</td>'
-            . '<td style="' . $cell . '">' . nl2br(esc_html($task->details)) . '</td>'
-            . '<td style="' . $cell . ' text-align:center; white-space:nowrap;">' . (!empty($task->target_date) ? date('d/m/Y', strtotime($task->target_date)) : '') . '</td>'
-            . '<td style="' . $cell . ' text-align:center; white-space:nowrap;"><a href="' . esc_url($url) . '" style="display:inline-block; padding:5px 12px; background-color:' . $color . '; color:#ffffff; border-radius:6px; text-decoration:none; font-size:13px;">למשימה</a></td>'
-            . '</tr>';
-    }
-    return $html . '</table>';
-}
+//tasks_mail_table (טבלת המשימות למייל) - ב-b-functions.php, כי גם מייל "משימה חדשה" בשמירה משתמש בה
 
 //למנהל - סיכום של המשימות שתאריך היעד שלהן עבר (אתמול ולפני), לפי סוכן. הסוכנים מקבלים את המשימות שלהם בגוף המייל - send_agents_tasks_mail
 //במוצאי שבת נכללות גם המשימות של שישי - הדוח כולל את כל המשימות הפתוחות שהתאריך שלהן עבר

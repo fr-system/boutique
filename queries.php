@@ -263,6 +263,8 @@ function save_single_data()
     if ($table_name == "tasks" && !$is_remove && !empty($_POST["id"])) {
         global $wpdb;
         $old_reminder = (string)$wpdb->get_var($wpdb->prepare("SELECT sending_reminder FROM {$wpdb->prefix}tasks WHERE id = %d", intval($_POST["id"])));
+        //הסוכן לפני השמירה - אם הוחלף, הסוכן החדש מקבל מייל (send_new_task_mail)
+        $old_task_agent_id = intval($wpdb->get_var($wpdb->prepare("SELECT agent_id FROM {$wpdb->prefix}tasks WHERE id = %d", intval($_POST["id"]))));
     }
     //הזמנה שאושרה (done=1) - הזמנות הרכש כבר נשלחו לספקים, אסור לשנות אותה (גם מלשונית פתוחה או מכתובת עריכה). מחיקה מותרת
     if ($table_name == "orders" && !$is_remove && !empty($_POST["id"])) {
@@ -569,6 +571,14 @@ function save_single_data()
 
     if (isset($old_reminder) && $action == "update" && $old_reminder !== (string)($_POST["sending_reminder"] ?? "")) {
         $wpdb->query($wpdb->prepare("UPDATE {$wpdb->prefix}tasks SET reminder_sent = 0 WHERE id = %d", intval($id)));
+    }
+    //משימה חדשה, או משימה שהועברה לסוכן אחר - מייל לסוכן עם קישור למשימה
+    //  ובהודעה אחרי השמירה - אם המייל נשלח (user_notice)
+    if ($table_name == "tasks" && !empty($_POST["agent_id"])) {
+        $is_reassign = $action == "update" && isset($old_task_agent_id) && $old_task_agent_id != intval($_POST["agent_id"]);
+        if ($action == "new" || $is_reassign) {
+            $user_notice = send_new_task_mail($id, $is_reassign) ? "נשלח מייל לסוכן" : "לא נשלח מייל לסוכן";
+        }
     }
 
     //מחיקת היוזרים - רק אחרי שמחיקת הרשומה נשמרה

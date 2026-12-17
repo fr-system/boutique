@@ -511,6 +511,60 @@ function get_agent_email($agent)
     return $email;
 }
 
+//טבלת משימות למייל (inline style): נושא, לקוח, פירוט, תאריך יעד וכפתור למעבר למשימה במערכת
+//(מייל המשימות של הבוקר - send_agents_tasks_mail, ומייל משימה חדשה - send_new_task_mail)
+function tasks_mail_table($title, $tasks, $color = "#1A7870")
+{
+    $cell = 'padding:8px 10px; border-bottom:1px solid #EFE6D2;';
+    $html = '<div style="font-size:16px; font-weight:700; color:' . $color . '; margin:18px 0 8px 0;">' . esc_html($title)
+        . ' <span style="font-size:13px; font-weight:400; color:#8A8A8A;">(' . (count($tasks) == 1 ? "משימה אחת" : count($tasks) . " משימות") . ')</span></div>'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px; color:#1A1A1A; text-align:right; border:1px solid #EFE6D2; border-radius:8px; border-collapse:separate; margin-bottom:8px;">'
+        . '<tr style="background-color:#FAF7F0;"><th style="' . $cell . '">נושא</th><th style="' . $cell . '">לקוח</th><th style="' . $cell . '">פירוט</th>'
+        . '<th style="' . $cell . ' text-align:center;">תאריך יעד</th><th style="' . $cell . '"></th></tr>';
+    foreach ($tasks as $n => $task) {
+        $url = get_site_url() . '/single?subject=tasks&action=edit&id=' . intval($task->id);
+        $html .= '<tr' . ($n % 2 ? ' style="background-color:#FCFBF8;"' : '') . '>'
+            . '<td style="' . $cell . ' font-weight:700;">' . esc_html($task->subject_text) . '</td>'
+            . '<td style="' . $cell . '">' . esc_html($task->client_name) . '</td>'
+            . '<td style="' . $cell . '">' . nl2br(esc_html($task->details)) . '</td>'
+            . '<td style="' . $cell . ' text-align:center; white-space:nowrap;">' . (!empty($task->target_date) ? date('d/m/Y', strtotime($task->target_date)) : '') . '</td>'
+            . '<td style="' . $cell . ' text-align:center; white-space:nowrap;"><a href="' . esc_url($url) . '" style="display:inline-block; padding:5px 12px; background-color:' . $color . '; color:#ffffff; border-radius:6px; text-decoration:none; font-size:13px;">למשימה</a></td>'
+            . '</tr>';
+    }
+    return $html . '</table>';
+}
+
+//מייל לסוכן כשנוצרת בשבילו משימה חדשה או כשמעבירים אליו משימה קיימת (save_single_data, אחרי שהשמירה הצליחה).
+//נשלח גם כשהמייל של הסוכן הוא של המנהל (בניגוד ל-get_agent_email). בלי סוכן או בלי מייל תקין - לא נשלח
+function send_new_task_mail($task_id, $is_reassign = false)
+{
+    $task = get_data_table("tasks", array(array("filter_field" => "id", "filter_value" => intval($task_id))))[0] ?? null;
+    if (!$task || empty($task->agent_id)) {
+        return false;
+    }
+    $agent = get_data_table("agents", array(array("filter_field" => "id", "filter_value" => intval($task->agent_id))))[0] ?? null;
+    if (!$agent) {
+        return false;
+    }
+    $email = trim((string)($agent->email ?? ""));
+    if (!is_email($email) && !empty($agent->user_id)) {
+        $user = get_userdata(intval($agent->user_id));
+        $email = $user ? $user->user_email : "";
+    }
+    if (!is_email((string)$email)) {
+        return false;
+    }
+    $title = $is_reassign ? "הועברה אליך משימה" : "משימה חדשה בשבילך";
+    $content = tasks_mail_table($title, array($task))
+        . '<div style="font-size:13px; line-height:1.7; color:#8A8A8A; margin:8px 0 28px 0;">לפרטי המשימה ולעדכון המצב שלה - הכפתור "למשימה".</div>';
+    $body = build_email_layout($title, "שלום " . esc_html($agent->name) . ",", $content);
+    $ok = send_mail($email, $title . " - " . $task->subject_text, $body);
+    if (!$ok) {
+        write_log("send_new_task_mail failed: task {$task_id}, {$email}");
+    }
+    return $ok;
+}
+
 //טבלת פרטים קצרה לגוף המייל. $rows: תווית => ערך
 function order_email_details($rows)
 {
